@@ -1,9 +1,14 @@
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import unittest
 
 from plugins.module_utils.collector import ResultCollector
-from plugins.modules.jetstream_user import parse_user_output, manage_users
+from plugins.modules.jetstream_user import (
+    _extract_user_entry,
+    parse_user_output,
+    manage_users,
+    run_module,
+)
 
 
 class TestJetstreamUser(unittest.TestCase):
@@ -40,6 +45,25 @@ guest1           guest            enable
         self.assertEqual(parsed["power1"]["privilege"], "power_user")
         self.assertEqual(parsed["user1"]["privilege"], "user")
         self.assertEqual(parsed["guest1"]["privilege"], "guest")
+
+    def test_parse_user_output_account_list(self):
+        """Real SG3428X output: Index, User-Name, User-Type columns."""
+        sample = """
+    Index     User-Name                                                           User-Type
+    -----     ---------                                                           ---------
+    1         admin                                                               Admin
+    2         test_operator                                                       Operator
+    3         ts_admin                                                            Admin
+    5         ts_power                                                            Power User
+    6         ts_user                                                             User
+"""
+        parsed = parse_user_output(sample)
+        self.assertEqual(parsed["admin"]["privilege"], "admin")
+        self.assertEqual(parsed["test_operator"]["privilege"], "operator")
+        self.assertEqual(parsed["ts_admin"]["privilege"], "admin")
+        self.assertEqual(parsed["ts_power"]["privilege"], "power_user")
+        self.assertEqual(parsed["ts_user"]["privilege"], "user")
+        self.assertNotIn("1", parsed)
 
     def test_manage_users_check_mode(self):
         collector = ResultCollector()
@@ -174,6 +198,42 @@ guest1           guest            enable
         with self.assertRaises(ValueError):
             manage_users(None, user_entries, collector, check_mode=True)
 
+    def test_extract_user_entry_does_not_reuse_connection_password(self):
+        """Top-level params must not fall back to the SSH login password."""
+        top_level = _extract_user_entry(
+            {"name": "netops", "password": "ssh-login-password", "user_password": None}
+        )
+        self.assertIsNone(top_level["password"])
+
+        from_list = _extract_user_entry(
+            {"name": "netops", "password": "list-password"}, from_users_list=True
+        )
+        self.assertEqual(from_list["password"], "list-password")
+
+    def test_manage_users_raises_on_cli_error(self):
+        """A rejected switch command fails the task instead of reporting success."""
+        collector = ResultCollector()
+        collector.set_basic_info(switch="192.0.2.10", check_mode=False)
+
+        class FakeNetConnect:
+            def find_prompt(self, pattern=None):
+                return "Switch(config)#"
+
+            def send_command(self, cmd, **kwargs):
+                if "show user" in cmd:
+                    return "User Name: netops\nPrivilege: admin\nStatus: enable\n"
+                return (
+                    "--------------------------------------------------^\n"
+                    "Error: Invalid parameter. \n\nSwitch(config)#"
+                )
+
+        with self.assertRaisesRegex(ValueError, "Invalid parameter"):
+            manage_users(
+                FakeNetConnect(),
+                [{"name": "netops", "privilege": "guest", "password": "pass1"}],
+                collector,
+            )
+
     def test_manage_users_deletion_preview_check_mode(self):
         """Check mode plans removal without sending commands."""
         collector = ResultCollector()
@@ -253,6 +313,43 @@ guest1           guest            enable
         user_entries = [{"name": "bad user", "password": "pass"}]
         with self.assertRaises(ValueError):
             manage_users(None, user_entries, collector, check_mode=True)
+
+    def test_run_module_check_mode_skips_config_mode(self):
+        module = MagicMock()
+        module.params = {
+            "host": "192.0.2.10",
+            "port": 22,
+            "username": "admin",
+            "password": "pw",
+            "enable_password": "",
+            "read_timeout": None,
+            "name": "admin",
+            "privilege": "admin",
+            "password": "newpass",
+            "password_type": "secret",
+            "encryption_type": 0,
+            "update_password": "on_create",
+            "state": "present",
+            "save_config": False,
+            "users": [],
+        }
+        module.check_mode = True
+        module._verbosity = 0
+
+        conn = MagicMock()
+        conn.__enter__.return_value = conn
+
+        with patch(
+            "plugins.modules.jetstream_user.build_device", return_value={}
+        ), patch(
+            "plugins.modules.jetstream_user.ConnectHandler", return_value=conn
+        ), patch(
+            "plugins.modules.jetstream_user.manage_users", return_value=False
+        ):
+            run_module(module)
+
+        conn.config_mode.assert_not_called()
+        module.exit_json.assert_called_once()
 
 
 if __name__ == "__main__":

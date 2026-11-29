@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Fix config-mode timeouts when the prompt changes: `jetstream_system`, `jetstream_interfaces`, `jetstream_vlans` and `jetstream_user` now pass an explicit config prompt to `config_mode()` (e.g. after a hostname rename or when entering interface config mode), and interface commands use the interface config prompt as `expect_string`.
+- Fix `jetstream_interfaces` to prefer the running config's `port_type` over the desired value so 2.5G/10G ports are not addressed with the wrong interface type command.
+- Fix `jetstream_system` to read current state first (`show system-info`, `show running-config`) and skip commands the switch already matches, so `changed` reflects reality in normal and check mode; UTC/GMT/`+00:00` offsets now compare as the same value.
+- Fix check-mode `changed` reporting across all config modules to follow Ansible convention (true only when the switch differs from desired state): skip `config_mode()` in check mode, add VLAN idempotency via `show running-config` parsing with delta commands, add ACL per-rule diffs for `present` and simulated `update` transitions, and share the diff/apply path between `jetstream_interfaces` and `jetstream_interfaces_v2`.
+- Fix `jetstream_vlans` to exit early when `vlans` is empty instead of opening a connection.
+- Fix `jetstream_user`: parse the real `show user account-list` table (`Index`/`User-Name`/`User-Type`, including `Power User`), fail when the switch rejects a command instead of reporting a false change, and stop reusing the SSH login password as the account password when `user_password` is omitted; also document that the `guest` privilege is model-dependent (newer models reject it with a CLI error).
+- Add integration test role `tests/ansible/roles/jetstream_tests` with task files for ACLs, save, system, users and interfaces, plus `docs/development/module_spec.md` describing the collection module contract.
+- Expand unit tests for check mode, system, VLANs, ACLs, interfaces and config-mode prompt handling.
+
 ## 1.2.0
 
 - Add `jetstream_interfaces_v2` module: idempotent interface configuration supporting speed, state, description, PVID, tagged/untagged/disabled VLANs, and acceptable frame type.

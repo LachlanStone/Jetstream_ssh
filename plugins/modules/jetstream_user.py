@@ -90,8 +90,9 @@ options:
     default: present
   update_password:
     description:
-      - C(always) will update the user and password even if the user already exists.
-      - C(on_create) will only configure the user if they do not already exist.
+      - C(always) updates the user and password on every run. A password is
+        required when the user already exists.
+      - C(on_create) configures the user only when they do not already exist.
     type: str
     choices: [always, on_create]
     default: always
@@ -232,6 +233,7 @@ steps:
 """
 
 import logging
+import re
 import traceback
 from ansible.module_utils.basic import AnsibleModule
 from netmiko import ConnectHandler
@@ -244,6 +246,9 @@ from ansible_collections.lachlanstone.jetstream.plugins.module_utils.collector i
 )
 from ansible_collections.lachlanstone.jetstream.plugins.module_utils.device import (
     build_device,
+)
+from ansible_collections.lachlanstone.jetstream.plugins.module_utils.config_mode import (
+    CONFIG_PROMPT,
 )
 
 # Configure logging for Netmiko
@@ -259,17 +264,47 @@ if logging_enabled and not logger.handlers:
     logger.addHandler(hdlr=stream_handler)
 
 
+_PRIVILEGE_ALIASES = {
+    "admin": "admin",
+    "guest": "guest",
+    "operator": "operator",
+    "power user": "power_user",
+    "power_user": "power_user",
+    "user": "user",
+}
+
+
+def _normalize_privilege(tokens):
+    """Return the canonical privilege for leading table tokens, or None.
+
+    The switch displays ``power_user`` as ``Power User``, so a privilege can
+    span two whitespace-separated tokens.
+    """
+    for size in (1, 2):
+        if len(tokens) >= size:
+            candidate = " ".join(tokens[:size]).lower()
+            if candidate in _PRIVILEGE_ALIASES:
+                return _PRIVILEGE_ALIASES[candidate]
+    return None
+
+
 def parse_user_output(output):
     """Parse existing user accounts from switch CLI output.
 
-    Supports both key-value format (show user configuration) and table format
-    (show user account-list).
+    Supports key-value format (older ``show user configuration`` output) and
+    the table format printed by ``show user account-list``:
+
+        Index     User-Name     User-Type
+        -----     ---------     ---------
+        1         admin         Admin
+        5         ts_power      Power User
     """
     users = {}
     if not output:
         return users
 
     current_user = None
+    index_table = False
     for line in output.splitlines():
         line_clean = line.strip()
         if not line_clean or line_clean.startswith("---") or line_clean.startswith("==="):
@@ -285,7 +320,9 @@ def parse_user_output(output):
                 if current_user not in users:
                     users[current_user] = {}
             elif current_user and key in ("privilege", "privilege level"):
-                users[current_user]["privilege"] = val.lower()
+                users[current_user]["privilege"] = (
+                    _normalize_privilege(val.split()) or val.lower()
+                )
             elif current_user and key in ("status", "state"):
                 users[current_user]["status"] = val.lower()
             continue
@@ -294,15 +331,22 @@ def parse_user_output(output):
         parts = line_clean.split()
         if len(parts) >= 2:
             first = parts[0].lower()
-            if first in ("user", "username", "name"):  # Header row
-                continue
-            uname = parts[0]
-            priv = parts[1].lower()
-            if priv in ("admin", "guest", "operator", "power_user", "user"):
-                users[uname] = {
-                    "privilege": priv,
-                    "status": parts[2].lower() if len(parts) > 2 else "enable",
-                }
+            if first == "index":
+                index_table = True
+                continue  # Header row
+            if first in ("user", "user-name", "username", "name"):
+                index_table = False
+                continue  # Header row
+            if index_table and len(parts) >= 3:
+                # show user account-list: Index, User-Name, User-Type
+                uname = parts[1]
+                privilege = _normalize_privilege(parts[2:])
+            else:
+                # Name, privilege[, status] table
+                uname = parts[0]
+                privilege = _normalize_privilege(parts[1:])
+            if privilege:
+                users[uname] = {"privilege": privilege}
 
     return users
 
@@ -312,13 +356,38 @@ def read_existing_users(net_connect):
     for cmd in ("show user configuration", "show user account-list"):
         try:
             output = send_command(net_connect, cmd=cmd)
-            if output and "Invalid input" not in output and "Incomplete command" not in output:
+            if (
+                output
+                and "Invalid input" not in output
+                and "Incomplete command" not in output
+                and "Error:" not in output
+            ):
                 users = parse_user_output(output)
                 if users:
                     return users
         except Exception:
             continue
     return {}
+
+
+_ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+
+
+def _raise_on_cli_error(output, name):
+    """Raise when the switch rejected a user command.
+
+    The CLI returns to the prompt after an invalid command, so Netmiko does
+    not raise. Without this check a rejected ``user name`` command would be
+    reported as a successful change.
+    """
+    text = _ANSI_ESCAPE.sub("", output or "")
+    if "Error:" not in text:
+        return
+    detail = next(
+        (line.strip() for line in text.splitlines() if "Error:" in line),
+        "Error",
+    )
+    raise ValueError(f"Switch rejected command for user '{name}': {detail}")
 
 
 def manage_users(net_connect, user_entries, collector, check_mode=False):
@@ -358,7 +427,7 @@ def manage_users(net_connect, user_entries, collector, check_mode=False):
                 logger.info("Check mode: would remove user '%s' with command: %s", name, cmd)
             else:
                 logger.info("Removing user '%s' with command: %s", name, cmd)
-                send_command(net_connect, cmd=cmd)
+                _raise_on_cli_error(send_command(net_connect, cmd=cmd), name)
 
             changed = True
             collector.add_step(
@@ -405,7 +474,7 @@ def manage_users(net_connect, user_entries, collector, check_mode=False):
                 logger.info("Check mode: would configure user '%s' with command: %s", name, safe_cmd)
             else:
                 logger.info("Configuring user '%s' with command: %s", name, safe_cmd)
-                send_command(net_connect, cmd=cmd)
+                _raise_on_cli_error(send_command(net_connect, cmd=cmd), name)
 
             changed = True
             collector.add_step(
@@ -423,11 +492,17 @@ def manage_users(net_connect, user_entries, collector, check_mode=False):
     return changed
 
 
-def _extract_user_entry(source):
-    """Extract a normalized user entry dict from module params or a users list item."""
-    password = source.get("user_password")
-    if password is None:
+def _extract_user_entry(source, from_users_list=False):
+    """Extract a normalized user entry dict from module params or a users list item.
+
+    Top-level module params keep the account password in ``user_password``;
+    ``password`` there is the SSH login password and must never be reused as
+    the account password. Items in ``users`` use ``password``.
+    """
+    if from_users_list:
         password = source.get("password")
+    else:
+        password = source.get("user_password")
     return {
         "name": source.get("name"),
         "privilege": source.get("privilege", "admin"),
@@ -456,7 +531,7 @@ def run_module(module):
 
     if module.params.get("users"):
         for u in module.params["users"]:
-            user_entries.append(_extract_user_entry(u))
+            user_entries.append(_extract_user_entry(u, from_users_list=True))
 
     if not user_entries:
         collector.add_step(
@@ -472,7 +547,8 @@ def run_module(module):
 
     with ConnectHandler(**device) as net_connect:
         net_connect.enable()
-        net_connect.config_mode()
+        if not module.check_mode:
+            net_connect.config_mode(pattern=CONFIG_PROMPT)
         changed = manage_users(
             net_connect=net_connect,
             user_entries=user_entries,
