@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Fix `jetstream_system` timeouts caused by prompt changes when entering config mode or changing the hostname.
+- Fix `jetstream_user`: parse the real `show user account-list` table (`Index`/`User-Name`/`User-Type`, including `Power User`), fail when the switch rejects a command instead of reporting a false change, and stop reusing the SSH login password as the account password when `user_password` is omitted.
 
 ## 1.2.0
 

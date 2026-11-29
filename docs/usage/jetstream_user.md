@@ -122,6 +122,7 @@ At `-vvv` and up each step also includes `command` and `commands`.
 | `Invalid username '<name>': maximum 16 characters and no spaces allowed.` | Name too long or contains a space. |
 | `Password is required to create new user '<name>'.` | New account with no password. |
 | `Password must be specified when updating user '<name>' on JetStream switch CLI.` | Existing account, `update_password: always` and no password. |
+| `Switch rejected command for user '<name>': Error: ...` | The switch refused the command, e.g. `privilege: guest` on a newer model that only supports `admin`, `operator`, `power_user`, and `user`. |
 
 Connection and command failures from Netmiko are reported as the task's failure message.
 
@@ -130,4 +131,5 @@ Connection and command failures from Netmiko are reported as the task's failure 
 - **Passwords can't be compared.** `update_password: always` is never idempotent.
 - **Existing accounts come from CLI parsing.** If neither `show user configuration` nor `show user account-list` yields users, every account is treated as nonexistent, so `absent` entries are skipped and `present` entries are created.
 - **Privilege only.** Only privilege is compared for existing users; status is parsed but not managed.
+- **`guest` is model-dependent.** Older JetStream models accept `admin` and `guest`; newer Omada/JetStream models accept `admin`, `operator`, `power_user`, and `user`. The switch rejects unsupported values and the module fails with the CLI error.
 - **Saving only on change.** `save_config` runs only when something changed.

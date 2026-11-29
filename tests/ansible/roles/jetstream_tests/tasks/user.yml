@@ -60,6 +60,7 @@
     user_password: "{{ test_users.single_guest.user_password }}"
     state: present
     update_password: always
+  when: "'guest' in test_user_supported_privileges"
   register: user_guest
   tags: [jetstream_user, user_priv_guest, never]
 
@@ -69,6 +70,7 @@
       - user_guest is not failed
       - user_guest.changed == true
     fail_msg: "user guest failed: {{ user_guest.msg | default('no msg') }}"
+  when: "'guest' in test_user_supported_privileges"
   tags: [jetstream_user, user_priv_guest, never]
 
 # ---------------------------------------------------------------------------
@@ -249,7 +251,7 @@
         state: present
         update_password: always
       - name: ts_bulk2
-        privilege: guest
+        privilege: user
         password_type: password
         encryption_type: 0
         password: "BulkGuest1!"
@@ -286,7 +288,7 @@
     enable_password: "{{ test_enable_password }}"
     read_timeout: "{{ test_read_timeout }}"
     name: ts_toplevel
-    privilege: guest
+    privilege: user
     password_type: secret
     encryption_type: 0
     user_password: "TopLevel1!"
@@ -324,7 +326,7 @@
     enable_password: "{{ test_enable_password }}"
     read_timeout: "{{ test_read_timeout }}"
     name: ts_savetest
-    privilege: guest
+    privilege: user
     password_type: secret
     encryption_type: 0
     user_password: "SaveTest1!"
@@ -365,12 +367,13 @@
   register: user_check
   tags: [jetstream_user, user_check_mode, never]
 
-- name: "[user] Assert check_mode no change"
+- name: "[user] Assert check_mode predicted the create without applying it"
   ansible.builtin.assert:
     that:
       - user_check is not failed
       - user_check.check_mode == true
-      - user_check.changed == false
+      - user_check.changed == true
+      - user_check.commands_sent | default([]) | length == 0
     fail_msg: "user check_mode failed: {{ user_check.msg | default('no msg') }}"
   tags: [jetstream_user, user_check_mode, never]
 
@@ -386,7 +389,7 @@
     password: "{{ test_password }}"
     enable_password: "{{ test_enable_password }}"
     read_timeout: "{{ test_read_timeout }}"
-    name: "{{ test_users.single_guest.name }}"
+    name: "{{ test_users.single_user.name }}"
     state: absent
   register: user_absent_single
   tags: [jetstream_user, user_absent, never]
@@ -407,7 +410,7 @@
     password: "{{ test_password }}"
     enable_password: "{{ test_enable_password }}"
     read_timeout: "{{ test_read_timeout }}"
-    name: "{{ test_users.single_guest.name }}"
+    name: "{{ test_users.single_user.name }}"
     state: absent
   register: user_absent_idempotent
   tags: [jetstream_user, user_absent, never]
@@ -592,6 +595,8 @@
     users:
       - name: "{{ test_users.single_admin.name }}"
         state: absent
+      - name: "{{ test_users.single_guest.name }}"
+        state: absent
       - name: "{{ test_users.single_operator.name }}"
         state: absent
       - name: "{{ test_users.single_power.name }}"
@@ -609,6 +614,8 @@
       - name: ts_listlevel
         state: absent
       - name: ts_savetest
+        state: absent
+      - name: ts_no_password
         state: absent
   ignore_errors: true
   tags: [jetstream_user, user_teardown, never]

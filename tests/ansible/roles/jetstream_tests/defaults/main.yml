@@ -76,6 +76,11 @@ test_fastEthernet_iface: "1/0/3"
 # ---------------------------------------------------------------------------
 # jetstream_user fixtures
 # ---------------------------------------------------------------------------
+# Privileges this switch accepts for `user name ... privilege <x>`.
+# Newer Omada/JetStream models reject `guest`; older models accept only
+# `admin` and `guest`. Override per environment.
+test_user_supported_privileges: [admin, operator, power_user, user]
+
 test_users:
   single_admin:
     name: "ts_admin"
