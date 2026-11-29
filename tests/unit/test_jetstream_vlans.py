@@ -1,5 +1,8 @@
+import re
 import unittest
 import unittest.mock as mock
+
+from netmiko.exceptions import ReadTimeout
 
 from plugins.module_utils.collector import ResultCollector
 from plugins.module_utils.vlans.vlan_builder import build_vlan_commands, build_vlan_delta
@@ -234,6 +237,52 @@ class TestJetstreamVlans(unittest.TestCase):
         kwargs = fake_module.exit_json.call_args.kwargs
         self.assertFalse(kwargs["changed"])
         self.assertIsNone(kwargs["current_state"])
+
+
+    def test_run_module_uses_config_prompt_for_existing_vlan(self):
+        fake_module = mock.MagicMock()
+        fake_module.params = {
+            "host": "192.0.2.10",
+            "port": 22,
+            "username": "admin",
+            "password": "pw",
+            "enable_password": "",
+            "read_timeout": None,
+            "vlans": [{"vlan_id": 910, "name": "TEST_MGMT"}],
+        }
+        fake_module.check_mode = False
+        fake_module._verbosity = 0
+
+        base_prompt = "test-switch-01-5wii5a"
+        config_prompt = "test-switch-01-5wii5(config)#"
+        fake_conn = mock.MagicMock()
+        fake_conn.__enter__.return_value = fake_conn
+
+        def config_mode(pattern=""):
+            if re.search(pattern or re.escape(base_prompt), config_prompt) is None:
+                raise ReadTimeout(config_prompt)
+
+        fake_conn.config_mode.side_effect = config_mode
+        current_vlans = {
+            910: {
+                "vlan_id": 910,
+                "name": "TEST_MGMT",
+                "ip_address": None,
+                "subnet_mask": None,
+                "ip_dhcp": False,
+            }
+        }
+
+        with mock.patch(
+            "plugins.modules.jetstream_vlans.ConnectHandler", return_value=fake_conn
+        ), mock.patch(
+            "plugins.modules.jetstream_vlans.get_current_vlans",
+            return_value=current_vlans,
+        ):
+            run_module(fake_module)
+
+        fake_module.exit_json.assert_called_once()
+        self.assertFalse(fake_module.exit_json.call_args.kwargs["changed"])
 
     def test_configure_vlan_noop_sends_nothing(self):
         collector = ResultCollector()

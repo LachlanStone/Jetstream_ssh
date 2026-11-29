@@ -181,6 +181,9 @@ import traceback
 from ansible.module_utils.basic import AnsibleModule
 from netmiko import ConnectHandler
 
+from ansible_collections.lachlanstone.jetstream.plugins.module_utils.config_mode import (
+    CONFIG_PROMPT,
+)
 from ansible_collections.lachlanstone.jetstream.plugins.module_utils.send_command import (
     send_command,
 )
@@ -371,7 +374,9 @@ def set_general_information(net_connect, system, collector, check_mode=False, cu
             logger.info("Check mode: would set %s with command: %s", param, cmd)
         else:
             logger.info("Setting %s with command: %s", param, cmd)
-            send_command(net_connect, cmd=cmd)
+            send_command(
+                net_connect, cmd=cmd, expect_string=CONFIG_PROMPT if param == "hostname" else None
+            )
             commands_sent.append(cmd)
         commands.append(cmd)
         changed = True
@@ -653,7 +658,7 @@ def run_module(module):
         current_config = read_running_config(net_connect) if need_running_read else {}
 
         if not module.check_mode:
-            net_connect.config_mode()
+            net_connect.config_mode(pattern=CONFIG_PROMPT)
 
         set_general_information(
             net_connect, system, collector, module.check_mode, current_system=current_system

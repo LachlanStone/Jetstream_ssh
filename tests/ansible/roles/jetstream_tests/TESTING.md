@@ -212,13 +212,15 @@ ansible-playbook test_jetstream_role.yml --tags jetstream_acls -vvv
 | NTP with 2 servers (minimum) | `sys_ntp` |
 | NTP with 5 servers (maximum) | `sys_ntp_5servers` |
 | All params combined | `sys_all` |
-| Check mode — `changed: false`, `check_mode: true` | `sys_check_mode` |
+| Check mode — `changed: true`, `check_mode: true`, no commands sent | `sys_check_mode` |
 | **[bad]** DNS secondary without primary → fail | `bad_data` |
 | **[bad]** NTP `type: manual` → silently skipped, `changed: false` | `bad_data` |
 | **[bad]** NTP missing `ntp_utc` → fail | `bad_data` |
 | **[bad]** NTP only 1 server → fail | `bad_data` |
 | **[bad]** NTP missing `ntp_fetch_time` → fail | `bad_data` |
 | **[bad]** Empty `system: {}` → clean exit, no changes | `bad_data` |
+
+Happy-path assertions accept idempotent `changed: false` results. Dedicated idempotency and check-mode assertions still require their documented `changed` values.
 
 ---
 
@@ -231,20 +233,22 @@ ansible-playbook test_jetstream_role.yml --tags jetstream_acls -vvv
 | DHCP SVI | `vlans_dhcp` |
 | Boundary: `vlan_id: 1` | `vlans_boundary` |
 | Boundary: `vlan_id: 4094` | `vlans_boundary` |
-| Check mode — `changed: false` | `vlans_check_mode` |
+| Check mode — `changed: true`, `check_mode: true`, no commands sent | `vlans_check_mode` |
 | **[bad]** `vlan_id: 0` → fail | `bad_data` |
 | **[bad]** `vlan_id: 4095` → fail | `bad_data` |
 | **[bad]** `ip_address` + `ip_dhcp` together → fail | `bad_data` |
 | **[bad]** `ip_address` without `subnet_mask` → fail | `bad_data` |
 | **[bad]** Empty `vlans: []` → clean exit, `changed: false` | `bad_data` |
 
+Happy-path assertions accept idempotent `changed: false` results. Dedicated check-mode assertions still require their documented `changed` values.
+
 ---
 
-### `jetstream_interfaces` (37 tasks, 18 assertions)
+### `jetstream_interfaces` (38 tasks, 19 assertions)
 
 | Test | Tag |
 |---|---|
-| `port_type: gigabitEthernet` | `iface_port_type` |
+| Default `port_type` fixture | `iface_port_type` |
 | `port_type: two-gigabitEthernet` — full feature set | `iface_full` |
 | `port_type: ten-gigabitEthernet` | `iface_port_type` |
 | `port_type: fastEthernet` | `iface_port_type` |
@@ -257,11 +261,13 @@ ansible-playbook test_jetstream_role.yml --tags jetstream_acls -vvv
 | Description without spaces (unquoted) | `iface_description` |
 | Fully-qualified interface name passed through unchanged | `iface_fq_name` |
 | Multiple interfaces in one call | `iface_multi` |
-| Check mode — `changed: false` | `iface_check_mode` |
+| Check mode — `changed: true`, `check_mode: true`, no commands sent | `iface_check_mode` |
 | **[bad]** Unknown `port_type` → fail | `bad_data` |
 | **[bad]** Invalid `speed` choice → fail | `bad_data` |
 | **[bad]** Invalid `acceptable_frame_type` → fail | `bad_data` |
 | **[bad]** Empty `interfaces: []` → clean exit | `bad_data` |
+
+Happy-path assertions accept idempotent `changed: false` results. Dedicated check-mode assertions still require their documented `changed` values.
 
 ---
 

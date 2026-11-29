@@ -1,0 +1,859 @@
+{
+ "files": [
+  {
+   "name": ".",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "tests",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "tests/unit",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "tests/unit/test_config_mode.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "fbda9a5b77f10e009cc3ff7741d2c7f7ffcbe21cc9f3b4a4cef938a0bb7f6f5c",
+   "format": 1
+  },
+  {
+   "name": "tests/unit/test_send_command.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "bb8739c370c102c417fdcb63959748bcb1ecc81f4a6943ec19c09cf40aa82758",
+   "format": 1
+  },
+  {
+   "name": "tests/unit/conftest.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "5279c09a1b6a56b857687f96f18a13463c29a4ca15a4bf43cd54e36e3768c105",
+   "format": 1
+  },
+  {
+   "name": "tests/unit/test_device.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "ae9d2542925e049aa1a49193b14851c76e0d169eff0ae359daf3f37b3c58b263",
+   "format": 1
+  },
+  {
+   "name": "tests/unit/test_jetstream_command.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "629f5b21d42408d11c36223738fb9cdaf4868f0f91176209d7dfac0615fb9fdd",
+   "format": 1
+  },
+  {
+   "name": "tests/unit/test_interface_classes.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "1eeaf8ef5a9c9618c3ddff5675bad235000b024a8fce0e6e20af972fc20c952a",
+   "format": 1
+  },
+  {
+   "name": "tests/unit/test_running_config.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "d44b59bdab415791bfc27194a6a7e221737e867403d0a450e361418cecb8cc4a",
+   "format": 1
+  },
+  {
+   "name": "tests/unit/test_jetstream_system.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "8b9b02f53fa8ce618f4ab9915ab73f05e15d8486d68ad58ed28658ff169a005e",
+   "format": 1
+  },
+  {
+   "name": "tests/unit/test_jetstream_acls.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "c865bb4543d90ec0bcb6c8860d6e1cb8466f379a3b8c218c3e5860ea5c00b522",
+   "format": 1
+  },
+  {
+   "name": "tests/unit/test_jetstream_interfaces.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "dbc26242839a650c9966f7e06bd23d96929d677f5e7222c657cf226c1ab82b75",
+   "format": 1
+  },
+  {
+   "name": "tests/unit/test_jetstream_interfaces_v2.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "84de9315eac9ef58ae1a7660080245c0e1332d8b7aefcd27d677d692b6a8c8f2",
+   "format": 1
+  },
+  {
+   "name": "tests/unit/test_jetstream_save.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "36147201b39c7c485d98d2cc18e98b590b2865a8ea8d0c2e614a0771fe83ae4f",
+   "format": 1
+  },
+  {
+   "name": "tests/unit/test_jetstream_user.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "33b723940c28a971d75d0ca139704273e16cefd74b504acaae2b36ae47b91711",
+   "format": 1
+  },
+  {
+   "name": "tests/unit/test_jetstream_vlans.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "a8b5c5bc1b9beeb3fddf76d1c4d94352bcbfd5ba00d34531423affcc5789e367",
+   "format": 1
+  },
+  {
+   "name": "tests/live_tests",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "tests/live_tests/__init__.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "format": 1
+  },
+  {
+   "name": "tests/live_tests/command.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "af59c81b01a9dd84954d0a2261f2f55914b5369a9d079260054312ec77dc4572",
+   "format": 1
+  },
+  {
+   "name": "tests/live_tests/configure_system.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "8828c16629ee9f17c688d4b78ba26a76ba4086d9070dec67469273850ad9856a",
+   "format": 1
+  },
+  {
+   "name": "tests/live_tests/fake_module.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "c9f006463ab871870dcdf2f1b156e3fde8aebf7145b65ec01d74fa762cd25a5c",
+   "format": 1
+  },
+  {
+   "name": "tests/live_tests/save.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "c2ab77f0954d61d0c92df6127a2987e1a598408639d5515b89cddfab7d7bf676",
+   "format": 1
+  },
+  {
+   "name": "tests/live_tests/_bootstrap.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "00de7a5b1f9eb01c483f5f291bcb11c4e6b5cb7982f7e14390294da5632e2e76",
+   "format": 1
+  },
+  {
+   "name": "tests/live_tests/accesslist.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "1f005b92e52589d16091b6e39de8231735dff1928875d34bc7386119a3177dc1",
+   "format": 1
+  },
+  {
+   "name": "tests/live_tests/vlans.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "4ad27582cf18db2d370169e412f447a6d21cca388dace80baac581b5cf75a150",
+   "format": 1
+  },
+  {
+   "name": "tests/live_tests/interfaces.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "66bf9b01544095306274c34885d14d76baca8d842e651ec94e811497bf0c4c71",
+   "format": 1
+  },
+  {
+   "name": "tests/live_tests/configure_user.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "42282ba33e1385483c6dd521eb9ce22224cf1bda8677e7c38181e362b2d90f1b",
+   "format": 1
+  },
+  {
+   "name": "tests/live_tests/interface_config.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "a9b525c684c24e8d9fd13a63cac45128bd0b75b2d504f8c22b92e489a671364e",
+   "format": 1
+  },
+  {
+   "name": "tests/live_tests/interfaces_v2.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "a9d8622f18fe3878ff744a53023f0d7fd35d2d8ab5e2477c5be264d1da7a9c19",
+   "format": 1
+  },
+  {
+   "name": "tests/ansible",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/ansible.cfg",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "67ea4eee91a89bd329de666573ff528a8a5936e3565e402ec73e64a89b501454",
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/group_vars",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/group_vars/switch.yml",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "9240658602325e4820d3ef9f42282e58eaa8e0fb197cd75355185ce628d15244",
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/inventory.ini",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "d1dd3036e1e031bdb8578358c6b2e21caf9ee1a08adbe3284eba58db10e0d75e",
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/jetstream_switch_example.yml",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "485157172420294b138cbd62a48eb311ca42f6da451eac2e9cc14aa55b531d91",
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/roles",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/roles/jetstream_tests",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/roles/jetstream_tests/handlers",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/roles/jetstream_tests/TESTING.md",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "94e2cc51c9b498a5ae8a022575edc898773424cacc121010698ddf508c86a3d2",
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/roles/jetstream_tests/defaults",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/roles/jetstream_tests/defaults/main.yml",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "da15b7841aac2e4d6b8f5543cda366b1471dc53891d5e15f39f860b22db36592",
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/roles/jetstream_tests/jetstream-tests-architecture.drawio",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "9100a2283b9a5f52b74670a8d0eb46bde5e358889c49acae10c3ce4f2debcb1a",
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/roles/jetstream_tests/meta",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/roles/jetstream_tests/meta/main.yml",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "73cf3bdc6a29e8766c4bc688f3e39609bd1acecfdddb8aae414431d970d89b2d",
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/roles/jetstream_tests/tasks",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/roles/jetstream_tests/tasks/acls.yml",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "3272cd641fd1dbebe7e20c03390657e07b0e0b1349a5f167b61cefb311a133f9",
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/roles/jetstream_tests/tasks/command.yml",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "99e6e0f489ca78098dee47519bdd910d7579ca21cced4e8388f2abdd0745d05c",
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/roles/jetstream_tests/tasks/interfaces.yml",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "13eb62db5bc137aad1e2a35b852f35fca76d21f102985ef87256804cd57de255",
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/roles/jetstream_tests/tasks/main.yml",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "bff3d378dfc38141d2ae443328da1171f357bd9d8fbcadedf39e290be4daae83",
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/roles/jetstream_tests/tasks/save.yml",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "bd1797b57842febd218e5e95ee7c598930c1ebd23d1cdc43b0a44af1c8eb515d",
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/roles/jetstream_tests/tasks/user.yml",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "7f112c9c75ffcef026ab3fe7888ff320e84de278dd371bc69b3441a3ac14ed4f",
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/roles/jetstream_tests/tasks/vlans.yml",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "f6188eb4d0ada909d221e792b1be81d89b1d74e8e7de9fa0c590e398b6f2634a",
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/roles/jetstream_tests/tasks/system.yml",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "f0ceff9cd5ce8f4f8797a65ba73158b93f1e5c876dcecfda20230a15b2239a9f",
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/roles/jetstream_tests/vars",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/roles/jetstream_tests/vars/main.yml",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "bb3fb70135c48400bdefa9b8c17efb79cff2735284930b9b1ca2bb18afbe1089",
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/playbook_acls.yml",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "c98d242c764d181a5e4f98bf203b5b9bbfa2cd2f4e76224da2eb75938a851adf",
+   "format": 1
+  },
+  {
+   "name": "tests/ansible/test_jetstream_role.yml",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "edb522fa099d0c35121cd4747d5dc28537c14aeee22686ebd5026727aa7cdb54",
+   "format": 1
+  },
+  {
+   "name": "docs",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "docs/development",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "docs/development/adding_system_components.md",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "b432e148a080127f58ec8ccba2eed03d6ede0f846accb9d1a0c86eb13b32d1d8",
+   "format": 1
+  },
+  {
+   "name": "docs/development/adding_acls_components.md",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "caff707b93c54ecfa0f73cefc21436ab38637c66358518446f809db7eee2e767",
+   "format": 1
+  },
+  {
+   "name": "docs/development/adding_interface_components.md",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "81637edc513dd98a61e3054ed09ecf44d91e9b0f25f872d31f42608f65e088d1",
+   "format": 1
+  },
+  {
+   "name": "docs/development/adding_vlan_components.md",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "92fa78c932c97449219c1cac2b48fea5103bba11f19a4ee8e3beb4485de86fe2",
+   "format": 1
+  },
+  {
+   "name": "docs/development/jetstream_vlans_plan.md",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "a3052244e74a08680426e75da33e02cca31a011c3d727a2852231892c9eded0d",
+   "format": 1
+  },
+  {
+   "name": "docs/development/module_spec.md",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "a47829715a46c6f4d796fa5d57fff49393caa060f310c7d3e84e06d8f401bb18",
+   "format": 1
+  },
+  {
+   "name": "docs/usage",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "docs/usage/jetstream_user.md",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "14ef870649e1eb9b78d9faf65f483a58faaf65e1cd7380b5401e588fe47bf94c",
+   "format": 1
+  },
+  {
+   "name": "docs/usage/jetstream_system.md",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "a1f0220c7b9194a13027b94bd91f5f28664786d7a4ed3192892b0f8391b54fbc",
+   "format": 1
+  },
+  {
+   "name": "docs/usage/jetstream_acls.md",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "0a4f509478e9a6bb896df5822199c901fe34467c170b31e28b063c01c282ca4a",
+   "format": 1
+  },
+  {
+   "name": "docs/usage/jetstream_command.md",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "3f6ac026df402edd6ee62a62c77fdfa8ae6c834a089796b5e1115f2e95f0a376",
+   "format": 1
+  },
+  {
+   "name": "docs/usage/jetstream_save.md",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "93a5133fe2c5b11472379a8f5e4cc90b9938f8ee316e37a0aed449d4d6349f84",
+   "format": 1
+  },
+  {
+   "name": "extras",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "extras/ntc_templates",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "extras/ntc_templates/index",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "ab102c5c1cc0a42db2e33c76d87f11201afd57e74c63d97142140ed47f076cce",
+   "format": 1
+  },
+  {
+   "name": "extras/ntc_templates/templates",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "extras/ntc_templates/templates/tplink_jetstream_show_system-info.textfsm",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "85a2d45aa6f65e226f52518b84ac8e24f21087e68ec9b1c53da1a645229a2a58",
+   "format": 1
+  },
+  {
+   "name": "plugins",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "plugins/module_utils",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "plugins/module_utils/acls",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "plugins/module_utils/acls/__init__.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "format": 1
+  },
+  {
+   "name": "plugins/module_utils/acls/acl_classes.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "8eb8efcefee15a6cda20ccaed973d108791f4031f82a60de140879a1c17966eb",
+   "format": 1
+  },
+  {
+   "name": "plugins/module_utils/acls/acls_parsers.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "d6c2ab6c33624c7376821ab989eaf9e77651be1db04346c89c409735cda84414",
+   "format": 1
+  },
+  {
+   "name": "plugins/module_utils/interfaces",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "plugins/module_utils/interfaces/__init__.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "format": 1
+  },
+  {
+   "name": "plugins/module_utils/interfaces/interface_builder.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "f557a1333f46bd8f81c808190cd12433ac0cf0f4ec4375b723386c3beb1263f7",
+   "format": 1
+  },
+  {
+   "name": "plugins/module_utils/interfaces/interface_parsers.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "e10b985bfe0645ee8fc14419f27f59dd1b375cc2c75cadc7761b2005050c819c",
+   "format": 1
+  },
+  {
+   "name": "plugins/module_utils/interfaces/interface_classes.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "236231599bb87ab5b378e3e4b8f1c53709772b20b765131ebd7d533797a4dc2c",
+   "format": 1
+  },
+  {
+   "name": "plugins/module_utils/__init__.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "format": 1
+  },
+  {
+   "name": "plugins/module_utils/vlans",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "plugins/module_utils/vlans/__init__.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "format": 1
+  },
+  {
+   "name": "plugins/module_utils/vlans/vlan_builder.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "f1d631b550a3ba7390d8c2b6db263fa40db1e42341108609f93e0858dc7f7f9f",
+   "format": 1
+  },
+  {
+   "name": "plugins/module_utils/vlans/vlan_parsers.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "26e42f89b2e2be0743bc5c7f4e14037bed76d1e0cb3f48cef1c0f52165b8a5d3",
+   "format": 1
+  },
+  {
+   "name": "plugins/module_utils/config_mode.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "122a913684036041c79c40513c3dec8dc9f64c87b3c8572e52bb96aca3d33633",
+   "format": 1
+  },
+  {
+   "name": "plugins/module_utils/send_command.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "b86573e937acbdb517a1e55f352ff85b00c37ec69a282609f12554145d058e43",
+   "format": 1
+  },
+  {
+   "name": "plugins/module_utils/device.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "0f6ef5281ca5678fd348a0dbcd1ef77e987394bc5de510ebb32d8611c529a250",
+   "format": 1
+  },
+  {
+   "name": "plugins/module_utils/collector.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "f300cdf165863ea3e72d2e6be3473292679d4812605f2c8acc21656082279631",
+   "format": 1
+  },
+  {
+   "name": "plugins/modules",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "plugins/modules/jetstream_save.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "d275bdcc66c6f40d8b4cb89ae7b693c8975bc4d0b0fcf2d3a53c186f1bf1a006",
+   "format": 1
+  },
+  {
+   "name": "plugins/modules/jetstream_system.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "2c76dc2ea1f32c3c5ac5eeb6d37bd59b32485306eb7e1165d7a63eaa915c2d04",
+   "format": 1
+  },
+  {
+   "name": "plugins/modules/jetstream_acls.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "715c719dbcb1496739563e1cf8a01fff253255558a11077bcab9d067ddf8f984",
+   "format": 1
+  },
+  {
+   "name": "plugins/modules/jetstream_command.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "78ebd14f3c0dc294f986f08c40c0200aaff58200196c3d57bd52f12dbc1ca16f",
+   "format": 1
+  },
+  {
+   "name": "plugins/modules/jetstream_interfaces.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "d93dd41761c3fc023c52ed78cd1ec5cd251653faa988a4266f0b620e8e6fa4dd",
+   "format": 1
+  },
+  {
+   "name": "plugins/modules/jetstream_interfaces_v2.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "118563dde3b0df0a421e46b8b92b4dc9960c4a733b1af4f7f306360c07348404",
+   "format": 1
+  },
+  {
+   "name": "plugins/modules/jetstream_user.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "aacfa4e3b41b3271a0575b5718aa559bcde7bafc02566945adaf28809589674b",
+   "format": 1
+  },
+  {
+   "name": "plugins/modules/jetstream_vlans.py",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "231a82711e831f2e5c7e9443ac52f5040a97a260a0ce92ea4c00c8efa58b741a",
+   "format": 1
+  },
+  {
+   "name": ".envrc",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "36bee9278566c5ea060b7d7456786ae7afa9b19a2b0f25aa883be331bb9851ce",
+   "format": 1
+  },
+  {
+   "name": "meta",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "meta/runtime.yml",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "3d0f2ed9e383f8164609692c227de0101125aff5f8f302dc62f061e817357119",
+   "format": 1
+  },
+  {
+   "name": "requirements.txt",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "7c7522402639cef578bfea5e2978881faf2a01f2b16696e809de2f22617b8cd1",
+   "format": 1
+  },
+  {
+   "name": "roles",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "roles/jetstream_switch",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "roles/jetstream_switch/defaults",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "roles/jetstream_switch/defaults/main.yml",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "8437b4b2921265918a2d8f2d5f9e9e5f90884cbb8b29d202ea4da5de8f9f6dc2",
+   "format": 1
+  },
+  {
+   "name": "roles/jetstream_switch/meta",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "roles/jetstream_switch/meta/main.yml",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "403f8ee16051074257d1d55b4852da0a1f75cd74493b1c93824eba8d06b8160f",
+   "format": 1
+  },
+  {
+   "name": "roles/jetstream_switch/tasks",
+   "ftype": "dir",
+   "chksum_type": null,
+   "chksum_sha256": null,
+   "format": 1
+  },
+  {
+   "name": "roles/jetstream_switch/tasks/main.yml",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "2e6fc2a15c14af1e14872d7ddb3d83c7a5dc1fa013fd5c68130bef2db990bf70",
+   "format": 1
+  },
+  {
+   "name": "roles/jetstream_switch/README.md",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "1d7067d780e1428c5fc7edad25a92b6a88c1bdbbd4ed574c455fe270c25e51cf",
+   "format": 1
+  },
+  {
+   "name": "Git.control",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "b2001964ea9945b7e26748ab8da1f2c84192e74639c1e2939f01a4fe9a48c94f",
+   "format": 1
+  },
+  {
+   "name": "CHANGELOG.md",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "d851f73bb06a5f28e95942f16c2be2eaa95227059645f30099206e0c0881fff1",
+   "format": 1
+  },
+  {
+   "name": "README.md",
+   "ftype": "file",
+   "chksum_type": "sha256",
+   "chksum_sha256": "1e25d061fbd9b35a12f51dcfd8d67cde395eee0cee6a687e06288c2ea3bfb321",
+   "format": 1
+  }
+ ],
+ "format": 1
+}

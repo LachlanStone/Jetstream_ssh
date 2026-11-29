@@ -1,5 +1,8 @@
+import re
 import unittest
 from unittest.mock import MagicMock, Mock, patch
+
+from netmiko.exceptions import ReadTimeout
 
 from plugins.module_utils.collector import ResultCollector
 from plugins.modules.jetstream_system import (
@@ -116,6 +119,71 @@ class TestJetstreamSystem(unittest.TestCase):
         self.assertFalse(result["changed"])
         net_connect.config_mode.assert_called_once()
         mock_send.assert_called_once_with(net_connect, cmd="show system-info")
+
+
+    def test_run_module_configures_system_when_hostname_changes_prompt(self):
+        base_prompt = "test-switch-01-ptdlc7"
+        config_prompt = "test-switch-01-ptdlc(config)#"
+        current_prompt = f"{base_prompt}#"
+        net_connect = MagicMock()
+        net_connect.base_prompt = base_prompt
+        net_connect.__enter__.return_value = net_connect
+
+        def config_mode(pattern=""):
+            nonlocal current_prompt
+            expected = pattern or re.escape(net_connect.base_prompt)
+            if not re.search(expected, config_prompt):
+                raise ReadTimeout("config prompt did not match")
+            current_prompt = config_prompt
+
+        def find_prompt(*args, **kwargs):
+            return current_prompt
+
+        def send_command(command_string, expect_string=None, **kwargs):
+            nonlocal current_prompt
+            if command_string == "show system-info":
+                output = (
+                    "System Name - test-switch-01-ptdlc7\n"
+                    "System Location - Datacenter A\n"
+                    "Contact Information - old-admin@example.com\n"
+                )
+            else:
+                output = ""
+                if command_string == "hostname switch-01":
+                    current_prompt = "switch-01(config)#"
+
+            if not expect_string or not re.search(expect_string, current_prompt):
+                raise ReadTimeout("command prompt did not match")
+            return output
+
+        net_connect.config_mode.side_effect = config_mode
+        net_connect.find_prompt.side_effect = find_prompt
+        net_connect.send_command.side_effect = send_command
+        module = self._module_under_test(
+            {
+                "hostname": "switch-01",
+                "location": "Server Room",
+                "contact": "admin@example.com",
+            },
+            check_mode=False,
+        )
+
+        with patch(
+            "plugins.modules.jetstream_system.ConnectHandler", return_value=net_connect
+        ):
+            run_module(module)
+
+        module.exit_json.assert_called_once()
+        result = module.exit_json.call_args.kwargs
+        self.assertTrue(result["changed"])
+        self.assertEqual(
+            result["commands_sent"],
+            [
+                "hostname switch-01",
+                "location Server Room",
+                "contact-info admin@example.com",
+            ],
+        )
 
     def test_set_general_information_check_mode(self):
         collector = ResultCollector()

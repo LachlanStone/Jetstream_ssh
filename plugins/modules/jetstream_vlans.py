@@ -286,7 +286,7 @@ def run_module(module):
     with ConnectHandler(**device) as net_connect:
         net_connect.enable()
         if not module.check_mode:
-            net_connect.config_mode()
+            net_connect.config_mode(pattern=CONFIG_PROMPT)
 
         current_vlans = get_current_vlans(net_connect)
         for vlan in vlans:

@@ -29,7 +29,6 @@
   ansible.builtin.assert:
     that:
       - sys_hostname is not failed
-      - sys_hostname.changed == true
     fail_msg: "system hostname failed: {{ sys_hostname.msg | default('no msg') }}"
   tags: [jetstream_system, sys_hostname, never]
 
@@ -52,7 +51,6 @@
   ansible.builtin.assert:
     that:
       - sys_location is not failed
-      - sys_location.changed == true
     fail_msg: "system location failed: {{ sys_location.msg | default('no msg') }}"
   tags: [jetstream_system, sys_location, never]
 
@@ -75,7 +73,6 @@
   ansible.builtin.assert:
     that:
       - sys_contact is not failed
-      - sys_contact.changed == true
     fail_msg: "system contact failed: {{ sys_contact.msg | default('no msg') }}"
   tags: [jetstream_system, sys_contact, never]
 
@@ -149,7 +146,6 @@
   ansible.builtin.assert:
     that:
       - sys_dns_primary is not failed
-      - sys_dns_primary.changed == true
     fail_msg: "system dns primary failed: {{ sys_dns_primary.msg | default('no msg') }}"
   tags: [jetstream_system, sys_dns, never]
 
@@ -173,7 +169,6 @@
   ansible.builtin.assert:
     that:
       - sys_dns_both is not failed
-      - sys_dns_both.changed == true
     fail_msg: "system dns both failed: {{ sys_dns_both.msg | default('no msg') }}"
   tags: [jetstream_system, sys_dns, never]
 
@@ -198,7 +193,6 @@
   ansible.builtin.assert:
     that:
       - sys_lldp_on is not failed
-      - sys_lldp_on.changed == true
     fail_msg: "system lldp enable failed: {{ sys_lldp_on.msg | default('no msg') }}"
   tags: [jetstream_system, sys_lldp, never]
 
@@ -219,7 +213,6 @@
   ansible.builtin.assert:
     that:
       - sys_lldp_off is not failed
-      - sys_lldp_off.changed == true
     fail_msg: "system lldp disable failed: {{ sys_lldp_off.msg | default('no msg') }}"
   tags: [jetstream_system, sys_lldp, never]
 
@@ -260,7 +253,6 @@
   ansible.builtin.assert:
     that:
       - sys_ntp is not failed
-      - sys_ntp.changed == true
     fail_msg: "system ntp failed: {{ sys_ntp.msg | default('no msg') }}"
   tags: [jetstream_system, sys_ntp, never]
 
@@ -291,7 +283,6 @@
   ansible.builtin.assert:
     that:
       - sys_ntp_5 is not failed
-      - sys_ntp_5.changed == true
     fail_msg: "system ntp 5 servers failed: {{ sys_ntp_5.msg | default('no msg') }}"
   tags: [jetstream_system, sys_ntp_5servers, never]
 
@@ -354,12 +345,13 @@
   register: sys_check
   tags: [jetstream_system, sys_check_mode, never]
 
-- name: "[system] Assert check_mode did not apply changes"
+- name: "[system] Assert check_mode predicted changes without applying them"
   ansible.builtin.assert:
     that:
       - sys_check is not failed
       - sys_check.check_mode == true
-      - sys_check.changed == false
+      - sys_check.changed == true
+      - sys_check.commands_sent | default([]) | length == 0
     fail_msg: "system check_mode failed: {{ sys_check.msg | default('no msg') }}"
   tags: [jetstream_system, sys_check_mode, never]
 

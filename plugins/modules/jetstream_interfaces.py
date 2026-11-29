@@ -158,6 +158,7 @@ from ansible_collections.lachlanstone.jetstream.plugins.module_utils.collector i
 )
 from ansible_collections.lachlanstone.jetstream.plugins.module_utils.config_mode import (
     CONFIG_PROMPT,
+    INTERFACE_CONFIG_PROMPT,
     ensure_global_config,
     require_config_mode,
 )
@@ -196,7 +197,7 @@ if logging_enabled and not logger.handlers:
 # Core logic
 # ---------------------------------------------------------------------------
 
-# Entering `interface ...` changes the prompt from (config)# to (config-if)#; match both.
+# Entering `interface ...` changes the prompt from (config)# to (config-if)#.
 _CONFIG_PROMPT = CONFIG_PROMPT
 _CLI_ERROR = re.compile(
     r"^\s*%?\s*(?:error\b|invalid input\b|incomplete command\b)",
@@ -271,7 +272,11 @@ def configure_interface(
             output = send_command(
                 net_connect,
                 cmd,
-                expect_string=_CONFIG_PROMPT,
+                expect_string=(
+                    INTERFACE_CONFIG_PROMPT
+                    if cmd.startswith("interface ")
+                    else _CONFIG_PROMPT
+                ),
                 retries=1,
                 mode_aware=True,
             )
@@ -317,7 +322,7 @@ def run_module(module):
     with ConnectHandler(**device) as net_connect:
         net_connect.enable()
         if not module.check_mode:
-            net_connect.config_mode()
+            net_connect.config_mode(pattern=CONFIG_PROMPT)
 
         configs = get_interface_configuration(net_connect)
         running_interfaces = get_running_config(net_connect)

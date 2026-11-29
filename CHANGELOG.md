@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fix `jetstream_system` timeouts caused by prompt changes when entering config mode or changing the hostname.
+
 ## 1.2.0
 
 - Add `jetstream_interfaces_v2` module: idempotent interface configuration supporting speed, state, description, PVID, tagged/untagged/disabled VLANs, and acceptable frame type.

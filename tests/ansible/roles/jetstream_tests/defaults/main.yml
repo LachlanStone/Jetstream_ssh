@@ -20,9 +20,9 @@ test_read_timeout: "{{ jetstream_read_timout | default(60) }}"
 # ---------------------------------------------------------------------------
 # jetstream_system fixtures
 # ---------------------------------------------------------------------------
-test_hostname: test-switch-01
-test_location: "Lab Room"
-test_contact: "test@example.com"
+test_hostname: "test-switch-01-{{ random_variable }}"
+test_location: "Lab Room - {{ random_variable }}"
+test_contact: "test@example.com - {{ random_variable }}"
 test_dns_primary: "8.8.8.8"
 test_dns_secondary: "1.1.1.1"
 test_ntp_utc: "+00:00"
@@ -58,10 +58,20 @@ test_vlan_dhcp:
 #
 # Adjust port names to match physical ports that are safe to toggle in your lab.
 # ---------------------------------------------------------------------------
-test_iface_primary: "1/0/1"
+test_iface_primary: "1/0/10"
+test_iface_secondary: "1/0/11"
+test_iface_tertiary: "1/0/12"
 test_iface_port_type: "two-gigabitEthernet"
-test_iface_secondary: "1/0/3"
-test_iface_tertiary: "1/0/4"
+
+test_gigabitEthernet: false
+test_gigabitEthernet_iface: "1/0/2"
+test_twoGigabitEthernet: true
+test_twoGigabitEthernet_iface: "1/0/3"
+test_tenGigabitEthernet: true
+test_tenGigabitEthernet_iface: "1/0/25"
+test_fastEthernet: false
+test_fastEthernet_iface: "1/0/3"
+
 
 # ---------------------------------------------------------------------------
 # jetstream_user fixtures

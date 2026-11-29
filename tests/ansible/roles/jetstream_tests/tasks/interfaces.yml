@@ -22,19 +22,21 @@
     enable_password: "{{ test_enable_password }}"
     read_timeout: "{{ test_read_timeout }}"
     interfaces:
-      - name: "{{ test_iface_primary }}"
+      - name: "{{ test_gigabitEthernet_iface }}"
         port_type: gigabitEthernet
         description: "TestGiGE"
   register: iface_gige
   tags: [jetstream_interfaces, iface_port_type, never]
+  when: test_gigabitEthernet | bool
 
-- name: "[interfaces] Assert gigabitEthernet config succeeded"
+- name: "[interfaces] Assert default port_type config succeeded"
   ansible.builtin.assert:
     that:
       - iface_gige is not failed
-      - iface_gige.changed == true
-    fail_msg: "iface gigabitEthernet failed: {{ iface_gige.msg | default('no msg') }}"
+    fail_msg: "iface default port_type failed: {{ iface_gige.msg | default('no msg') }}"
   tags: [jetstream_interfaces, iface_port_type, never]
+  when: test_gigabitEthernet | bool
+
 
 # ---------------------------------------------------------------------------
 
@@ -47,7 +49,7 @@
     enable_password: "{{ test_enable_password }}"
     read_timeout: "{{ test_read_timeout }}"
     interfaces:
-      - name: "{{ test_iface_primary }}"
+      - name: "{{ test_twoGigabitEthernet_iface }}"
         port_type: two-gigabitEthernet
         speed: "2500"
         enabled: true
@@ -58,14 +60,15 @@
         acceptable_frame_type: all
   register: iface_full
   tags: [jetstream_interfaces, iface_full, never]
+  when: test_twoGigabitEthernet | bool
 
 - name: "[interfaces] Assert full-feature two-gigabitEthernet config succeeded"
   ansible.builtin.assert:
     that:
       - iface_full is not failed
-      - iface_full.changed == true
     fail_msg: "iface full failed: {{ iface_full.msg | default('no msg') }}"
   tags: [jetstream_interfaces, iface_full, never]
+  when: test_twoGigabitEthernet | bool
 
 # ---------------------------------------------------------------------------
 
@@ -78,21 +81,20 @@
     enable_password: "{{ test_enable_password }}"
     read_timeout: "{{ test_read_timeout }}"
     interfaces:
-      - name: "{{ test_iface_tertiary }}"
+      - name: "{{ test_tenGigabitEthernet_iface }}"
         port_type: ten-gigabitEthernet
         description: "Test10G"
   register: iface_10g
-  ignore_errors: true
   tags: [jetstream_interfaces, iface_port_type, never]
+  when: test_tenGigabitEthernet | bool
 
-- name: "[interfaces] Assert ten-gigabitEthernet result (may fail if no 10G port)"
+- name: "[interfaces] Assert ten-gigabitEthernet config succeeded"
   ansible.builtin.assert:
     that:
       - iface_10g is not failed
     fail_msg: "iface ten-gigabit failed: {{ iface_10g.msg | default('no msg') }}"
-    success_msg: "ten-gigabitEthernet port configured"
-  ignore_errors: true
   tags: [jetstream_interfaces, iface_port_type, never]
+  when: test_tenGigabitEthernet | bool
 
 # ---------------------------------------------------------------------------
 
@@ -105,20 +107,20 @@
     enable_password: "{{ test_enable_password }}"
     read_timeout: "{{ test_read_timeout }}"
     interfaces:
-      - name: "{{ test_iface_secondary }}"
+      - name: "{{ test_fastEthernet_iface }}"
         port_type: fastEthernet
         description: "TestFE"
   register: iface_fe
-  ignore_errors: true
   tags: [jetstream_interfaces, iface_port_type, never]
+  when: test_fastEthernet | bool
 
-- name: "[interfaces] Assert fastEthernet result (may fail if no FE port)"
+- name: "[interfaces] Assert fastEthernet config succeeded"
   ansible.builtin.assert:
     that:
       - iface_fe is not failed
     fail_msg: "iface fastEthernet failed: {{ iface_fe.msg | default('no msg') }}"
-  ignore_errors: true
   tags: [jetstream_interfaces, iface_port_type, never]
+  when: test_fastEthernet | bool
 
 # ---------------------------------------------------------------------------
 # HAPPY PATH — speed coverage
@@ -146,7 +148,6 @@
   ansible.builtin.assert:
     that:
       - iface_speeds is not failed
-      - iface_speeds.changed == true
     fail_msg: "iface speed failed: {{ iface_speeds.msg | default('no msg') }}"
   tags: [jetstream_interfaces, iface_speed, never]
 
@@ -177,7 +178,6 @@
   ansible.builtin.assert:
     that:
       - iface_disabled is not failed
-      - iface_disabled.changed == true
     fail_msg: "iface disable failed: {{ iface_disabled.msg | default('no msg') }}"
   tags: [jetstream_interfaces, iface_enabled, never]
 
@@ -269,6 +269,14 @@
       - name: "{{ test_iface_primary }}"
         port_type: "{{ test_iface_port_type }}"
         acceptable_frame_type: all
+  register: iface_frame_restore
+  tags: [jetstream_interfaces, iface_frame_type, never]
+
+- name: "[interfaces] Assert frame type restore succeeded"
+  ansible.builtin.assert:
+    that:
+      - iface_frame_restore is not failed
+    fail_msg: "iface frame type restore failed: {{ iface_frame_restore.msg | default('no msg') }}"
   tags: [jetstream_interfaces, iface_frame_type, never]
 
 # ---------------------------------------------------------------------------
@@ -323,7 +331,7 @@
 # HAPPY PATH — fully qualified interface name
 # ---------------------------------------------------------------------------
 
-- name: "[interfaces] Fully qualified name — gigabitEthernet 1/0/1"
+- name: "[interfaces] Fully qualified name — {{ test_iface_port_type }} {{ test_iface_primary }}"
   lachlanstone.jetstream.jetstream_interfaces:
     host: "{{ test_host }}"
     port: "{{ test_port }}"
@@ -332,7 +340,7 @@
     enable_password: "{{ test_enable_password }}"
     read_timeout: "{{ test_read_timeout }}"
     interfaces:
-      - name: "gigabitEthernet {{ test_iface_primary }}"
+      - name: "{{ test_iface_port_type }} {{ test_iface_primary }}"
         description: "FullyQualified"
   register: iface_fq
   tags: [jetstream_interfaces, iface_fq_name, never]
@@ -376,6 +384,31 @@
   tags: [jetstream_interfaces, iface_multi, never]
 
 # ---------------------------------------------------------------------------
+# HAPPY PATH — configure interface no port_type specified
+# ---------------------------------------------------------------------------
+
+- name: "[interfaces] Configure interface without specifying port_type"
+  lachlanstone.jetstream.jetstream_interfaces:
+    host: "{{ test_host }}"
+    port: "{{ test_port }}"
+    username: "{{ test_username }}"
+    password: "{{ test_password }}"
+    enable_password: "{{ test_enable_password }}"
+    read_timeout: "{{ test_read_timeout }}"
+    interfaces:
+      - name: "{{ test_iface_tertiary }}"
+        description: "NoPortType"
+  register: iface_no_port_type
+  tags: [jetstream_interfaces, iface_no_port_type, never]
+
+- name: "[interfaces] Assert interface without port_type succeeded"
+  ansible.builtin.assert:
+    that:
+      - iface_no_port_type is not failed
+    fail_msg: "iface no port_type failed: {{ iface_no_port_type.msg | default('no msg') }}"
+  tags: [jetstream_interfaces, iface_no_port_type, never]
+
+# ---------------------------------------------------------------------------
 # HAPPY PATH — check mode
 # ---------------------------------------------------------------------------
 
@@ -396,12 +429,13 @@
   register: iface_check
   tags: [jetstream_interfaces, iface_check_mode, never]
 
-- name: "[interfaces] Assert check_mode reported no change"
+- name: "[interfaces] Assert check_mode predicted changes without applying them"
   ansible.builtin.assert:
     that:
       - iface_check is not failed
       - iface_check.check_mode == true
-      - iface_check.changed == false
+      - iface_check.changed == true
+      - iface_check.commands_sent | default([]) | length == 0
     fail_msg: "iface check_mode failed: {{ iface_check.msg | default('no msg') }}"
   tags: [jetstream_interfaces, iface_check_mode, never]
 

@@ -1,0 +1,35 @@
+{
+ "collection_info": {
+  "namespace": "lachlanstone",
+  "name": "jetstream",
+  "version": "1.2.0",
+  "authors": [
+   "LachlanStone"
+  ],
+  "readme": "README.md",
+  "tags": [
+   "networking",
+   "omada",
+   "tplink",
+   "jetstream"
+  ],
+  "description": "Ansible modules for TP-Link JetStream (Omada) switches over SSH",
+  "license": [
+   "MIT"
+  ],
+  "license_file": null,
+  "dependencies": {},
+  "repository": "https://github.com/LachlanStone/JetStream",
+  "documentation": "https://github.com/LachlanStone/JetStream/tree/main/docs",
+  "homepage": null,
+  "issues": "https://github.com/LachlanStone/JetStream/issues"
+ },
+ "file_manifest_file": {
+  "name": "FILES.json",
+  "ftype": "file",
+  "chksum_type": "sha256",
+  "chksum_sha256": "92c5a1d5e00d20aa80de06df4f452418241aa0db337faaaf92a54e567aa72ec7",
+  "format": 1
+ },
+ "format": 1
+}

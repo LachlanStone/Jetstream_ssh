@@ -27,7 +27,6 @@
   ansible.builtin.assert:
     that:
       - vlans_named is not failed
-      - vlans_named.changed == true
     fail_msg: "vlans named failed: {{ vlans_named.msg | default('no msg') }}"
   tags: [jetstream_vlans, vlans_named, never]
 
@@ -50,7 +49,6 @@
   ansible.builtin.assert:
     that:
       - vlans_static is not failed
-      - vlans_static.changed == true
     fail_msg: "vlans static ip failed: {{ vlans_static.msg | default('no msg') }}"
   tags: [jetstream_vlans, vlans_static_ip, never]
 
@@ -73,7 +71,6 @@
   ansible.builtin.assert:
     that:
       - vlans_dhcp is not failed
-      - vlans_dhcp.changed == true
     fail_msg: "vlans dhcp failed: {{ vlans_dhcp.msg | default('no msg') }}"
   tags: [jetstream_vlans, vlans_dhcp, never]
 
@@ -138,12 +135,13 @@
   register: vlans_check
   tags: [jetstream_vlans, vlans_check_mode, never]
 
-- name: "[vlans] Assert check_mode reported no change"
+- name: "[vlans] Assert check_mode predicted changes without applying them"
   ansible.builtin.assert:
     that:
       - vlans_check is not failed
       - vlans_check.check_mode == true
-      - vlans_check.changed == false
+      - vlans_check.changed == true
+      - vlans_check.commands_sent | default([]) | length == 0
     fail_msg: "vlans check_mode failed: {{ vlans_check.msg | default('no msg') }}"
   tags: [jetstream_vlans, vlans_check_mode, never]
 

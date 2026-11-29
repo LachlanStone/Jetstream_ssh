@@ -266,7 +266,13 @@ def diff_interface(desired: dict, config=None, running=None):
         ``None`` when nothing differs.
     """
     delta = {"name": desired["name"]}
-    if desired.get("port_type"):
+    # Port type is a hardware property; the running config is authoritative.
+    # Prefer the type discovered from ``show running-config`` so that an omitted
+    # or defaulted ``port_type`` in the playbook never sends the wrong
+    # ``interface gigabitEthernet ...`` command against a 2.5G or 10G port.
+    if running is not None and running.port_type:
+        delta["port_type"] = running.port_type
+    elif desired.get("port_type"):
         delta["port_type"] = desired["port_type"]
 
     changed = False

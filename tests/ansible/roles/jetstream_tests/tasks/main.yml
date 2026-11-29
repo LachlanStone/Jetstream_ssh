@@ -17,6 +17,12 @@
 # allow both `--tags jetstream_X` and `--tags all_modules` to work correctly.
 # =============================================================================
 
+# Generate the suffix once so hostname, location, and contact fixtures stay stable.
+- name: "Generate random fixture suffix"
+  ansible.builtin.set_fact:
+    random_variable: "{{ lookup('password', '/dev/null chars=ascii_lowercase,digits length=6') }}"
+  tags: [always]
+
 # - name: "Run jetstream_command tests"
 #   ansible.builtin.include_tasks:
 #     file: command.yml
