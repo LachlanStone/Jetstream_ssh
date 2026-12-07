@@ -70,7 +70,7 @@ def build_parser():
 
     # NTP parameters
     parser.add_argument("--ntp-type", default="ntp", help="NTP mode (must be 'ntp' to apply)")
-    parser.add_argument("--ntp-utc", default="+00:00", help="NTP UTC offset")
+    parser.add_argument("--ntp-utc", default="UTC+10:00", help="NTP UTC offset")
     parser.add_argument(
         "--ntp-servers",
         nargs="+",
