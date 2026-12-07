@@ -115,7 +115,7 @@ jetstream_interfaces:
     description: ""
     pvid: 1
     vlans_untagged: []
-    vlans_tagged: [110]
+    vlans_tagged: []
     vlans_disabled: []
   - name: 1/0/5
     port_type: two-gigabitEthernet

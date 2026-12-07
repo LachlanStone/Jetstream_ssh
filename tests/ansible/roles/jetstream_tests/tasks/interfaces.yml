@@ -232,6 +232,32 @@
     fail_msg: "iface pvid failed: {{ iface_pvid.msg | default('no msg') }}"
   tags: [jetstream_interfaces, iface_pvid, never]
 
+- name: "[interfaces] PVID + VLAN memberships (idempotent re-run)"
+  lachlanstone.jetstream.jetstream_interfaces:
+    host: "{{ test_host }}"
+    port: "{{ test_port }}"
+    username: "{{ test_username }}"
+    password: "{{ test_password }}"
+    enable_password: "{{ test_enable_password }}"
+    read_timeout: "{{ test_read_timeout }}"
+    interfaces:
+      - name: "{{ test_iface_primary }}"
+        port_type: "{{ test_iface_port_type }}"
+        pvid: 910
+        vlans_untagged: [910]
+        vlans_tagged: [920, 930]
+        vlans_disabled: [1]
+  register: iface_pvid_idempotent
+  tags: [jetstream_interfaces, iface_pvid, never]
+
+- name: "[interfaces] Assert PVID and VLAN membership re-run is idempotent"
+  ansible.builtin.assert:
+    that:
+      - iface_pvid_idempotent is not failed
+      - iface_pvid_idempotent is not changed
+    fail_msg: "iface pvid idempotent re-run changed or failed: {{ iface_pvid_idempotent }}"
+  tags: [jetstream_interfaces, iface_pvid, never]
+
 # ---------------------------------------------------------------------------
 
 - name: "[interfaces] acceptable_frame_type: tagged"
