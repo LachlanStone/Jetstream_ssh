@@ -76,7 +76,9 @@ class TestDiffInterface(unittest.TestCase):
             "acceptable_frame_type": "tagged",
         })
         config = InterfaceConfig("Tw1/0/1", "Enable", "Auto", "Auto", "Disable", "")
-        running = RunningConfigInterface(name="1/0/1", port_type="two-gigabitEthernet")
+        running = RunningConfigInterface(
+            name="1/0/1", port_type="two-gigabitEthernet", vlans_tagged=[40]
+        )
 
         self.assertEqual(
             diff_interface(desired, config, running),
@@ -140,15 +142,34 @@ class TestDiffInterface(unittest.TestCase):
         )
         self.assertIsNone(diff_interface(desired, config, running_after))
 
-    def test_disabled_vlans_are_additive(self):
-        desired = _desired({"vlans_disabled": [11]})
+    def test_disabled_vlans_idempotency(self):
         config = InterfaceConfig("Tw1/0/1", "Enable", "Auto", "Auto", "Disable", "")
         running = RunningConfigInterface(
             name="1/0/1",
             port_type="two-gigabitEthernet",
-            vlans_disabled=[11, 12],
+            vlans_tagged=[10],
+            vlans_untagged=[1],
         )
-        self.assertIsNone(diff_interface(desired, config, running))
+        # VLAN 20 is not in tagged or untagged -> already disabled.
+        self.assertIsNone(
+            diff_interface(_desired({"vlans_disabled": [20]}), config, running)
+        )
+        # VLAN 10 is in tagged, VLAN 20 is absent -> only 10 needs disabling.
+        delta = diff_interface(
+            _desired({"vlans_disabled": [10, 20]}), config, running
+        )
+        self.assertEqual(delta["vlans_disabled"], [10])
+
+    def test_disabled_vlans_default_port_vlan1(self):
+        config = InterfaceConfig("Tw1/0/1", "Enable", "Auto", "Auto", "Disable", "")
+        # running is None (default port with VLAN 1 untagged):
+        # disabling non-1 VLANs is a no-op.
+        self.assertIsNone(
+            diff_interface(_desired({"vlans_disabled": [10, 20]}), config, None)
+        )
+        # disabling VLAN 1 triggers a change for VLAN 1 only.
+        delta = diff_interface(_desired({"vlans_disabled": [1, 10]}), config, None)
+        self.assertEqual(delta["vlans_disabled"], [1])
 
     def test_speed_normalisation(self):
         # Module token '10000' == switch display '10G'.
@@ -184,7 +205,9 @@ class TestConfigureInterface(unittest.TestCase):
                 collector = ResultCollector()
                 collector.set_basic_info(switch="192.0.2.10")
                 config = InterfaceConfig("Tw1/0/1", "Enable", "Auto", "Auto", "Disable")
-                running = RunningConfigInterface(name="1/0/1", port_type="two-gigabitEthernet")
+                running = RunningConfigInterface(
+            name="1/0/1", port_type="two-gigabitEthernet", vlans_tagged=[40]
+        )
                 conn = MagicMock()
                 with patch("plugins.modules.jetstream_interfaces_v2.ensure_global_config"), \
                      patch("plugins.modules.jetstream_interfaces_v2.require_config_mode"), \
@@ -217,7 +240,9 @@ class TestConfigureInterface(unittest.TestCase):
 
         desired = _desired({"enabled": True})
         config = InterfaceConfig("Tw1/0/1", "Enable", "Auto", "Auto", "Disable", "")
-        running = RunningConfigInterface(name="1/0/1", port_type="two-gigabitEthernet")
+        running = RunningConfigInterface(
+            name="1/0/1", port_type="two-gigabitEthernet", vlans_tagged=[40]
+        )
 
         configure_interface(None, desired, config, running, collector, check_mode=True)
 
@@ -264,7 +289,9 @@ class TestConfigureInterface(unittest.TestCase):
             "acceptable_frame_type": "tagged",
         })
         config = InterfaceConfig("Tw1/0/2", "Enable", "Auto", "Auto", "Disable", "")
-        running = RunningConfigInterface(name="1/0/2", port_type="two-gigabitEthernet")
+        running = RunningConfigInterface(
+            name="1/0/2", port_type="two-gigabitEthernet", vlans_tagged=[40]
+        )
 
         configure_interface(None, desired, config, running, collector, check_mode=True)
 

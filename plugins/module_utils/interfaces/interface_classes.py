@@ -319,16 +319,31 @@ def diff_interface(desired: dict, config=None, running=None):
             delta["pvid"] = pvid
             changed = True
 
-    # VLAN membership is additive: the requested set must already be present.
-    # The builder can only add allowed/removed VLANs, so an equality check
-    # would resend the same commands on every run and never converge.
-    for key in _VLAN_FIELDS:
+    # VLAN membership is additive for tagged/untagged: the requested set must
+    # already be present. The builder can only add allowed/removed VLANs, so an
+    # equality check would resend the same commands on every run and never converge.
+    for key in ("vlans_tagged", "vlans_untagged"):
         desired_vlans = desired.get(key) or []
         if not desired_vlans:
             continue
         current_vlans = getattr(running, key, []) if running is not None else []
         if not set(desired_vlans).issubset(set(current_vlans)):
             delta[key] = list(desired_vlans)
+            changed = True
+
+    # vlans_disabled is subtractive: a desired disabled VLAN only needs action
+    # if it is currently allowed (tagged or untagged) on the port.
+    # When running is None, the switch omitted the interface block because it
+    # only has default VLAN 1 untagged.
+    desired_disabled = desired.get("vlans_disabled") or []
+    if desired_disabled:
+        if running is not None:
+            allowed = set(running.vlans_tagged) | set(running.vlans_untagged)
+        else:
+            allowed = {1}
+        to_disable = [v for v in desired_disabled if v in allowed]
+        if to_disable:
+            delta["vlans_disabled"] = to_disable
             changed = True
 
     # Acceptable frame type. ``all`` is the default but is still a meaningful
