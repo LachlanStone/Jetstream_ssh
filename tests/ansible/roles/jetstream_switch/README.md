@@ -12,11 +12,12 @@ Role template that drives every module in the `lachlanstone.jetstream` collectio
 
 1. **System** – `jetstream_system`: hostname, location, contact, LLDP, DNS, NTP.
 2. **Users** – `jetstream_user`: local accounts (privilege level, secrets, update policy).
-3. **VLANs** – `jetstream_vlans`: VLANs and optional SVIs (static IP or DHCP).
-4. **Interfaces** – `jetstream_interfaces`: state, description, speed, PVID, tagged/untagged/disabled VLANs. A VLAN ID may appear only once per interface and in only one VLAN category; the module fails the task before connecting if it does not.
-5. **ACLs** – `jetstream_acls`: creation, rules, VLAN binding, removal (looped over `jetstream_acls`).
-6. **Ad-hoc commands** – `jetstream_command`: any extra CLI commands.
-7. **Save** – `jetstream_save`: persist running config to startup.
+3. **SNMP** – `jetstream_snmp_server`: start/stop the SNMP server, groups and users.
+4. **VLANs** – `jetstream_vlans`: VLANs and optional SVIs (static IP or DHCP).
+5. **Interfaces** – `jetstream_interfaces`: state, description, speed, PVID, tagged/untagged/disabled VLANs. A VLAN ID may appear only once per interface and in only one VLAN category; the module fails the task before connecting if it does not.
+6. **ACLs** – `jetstream_acls`: creation, rules, VLAN binding, removal (looped over `jetstream_acls`).
+7. **Ad-hoc commands** – `jetstream_command`: any extra CLI commands.
+8. **Save** – `jetstream_save`: persist running config to startup.
 
 Each step can be skipped with its toggle (`jetstream_manage_*`).
 
@@ -33,9 +34,9 @@ Connection (see `defaults/main.yml`):
 | `jetstream_enable_password` | `""` |
 | `jetstream_read_timeout` | `30` |
 
-Feature toggles: `jetstream_manage_system`, `jetstream_manage_users`, `jetstream_manage_vlans`, `jetstream_manage_interfaces`, `jetstream_manage_acls`, `jetstream_save_config`.
+Feature toggles: `jetstream_manage_system`, `jetstream_manage_users`, `jetstream_manage_snmp`, `jetstream_manage_vlans`, `jetstream_manage_interfaces`, `jetstream_manage_acls`, `jetstream_save_config`.
 
-Data variables: `jetstream_system`, `jetstream_lldp`, `jetstream_dns`, `jetstream_ntp`, `jetstream_users`, `jetstream_vlans`, `jetstream_interfaces`, `jetstream_acls` (+ `jetstream_acls_state`), `jetstream_commands` (+ `jetstream_command_level`), `jetstream_save_command`.
+Data variables: `jetstream_system`, `jetstream_lldp`, `jetstream_dns`, `jetstream_ntp`, `jetstream_users`, `jetstream_snmp_state`, `jetstream_snmp_groups`, `jetstream_snmp_users`, `jetstream_vlans`, `jetstream_interfaces`, `jetstream_acls` (+ `jetstream_acls_state`), `jetstream_commands` (+ `jetstream_command_level`), `jetstream_save_command`.
 
 Shapes for each data variable match the module docs — see the DOCUMENTATION blocks in `plugins/modules/*.py` and the commented examples in `defaults/main.yml`.
 

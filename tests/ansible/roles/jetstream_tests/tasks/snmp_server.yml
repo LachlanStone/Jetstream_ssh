@@ -1,0 +1,281 @@
+---
+# =============================================================================
+# MODULE: jetstream_snmp_server
+# Tests: enable server, create group/user, idempotency, password rotation,
+#        check_mode, remove user/group, disable server
+# Bad data: user name > 16 chars, missing auth password, invalid protocol
+# =============================================================================
+
+# ---------------------------------------------------------------------------
+# HAPPY PATH — enable server, group and user
+# ---------------------------------------------------------------------------
+
+- name: "[snmp_server] Enable SNMP with a v3 authPriv group and user"
+  lachlanstone.jetstream.jetstream_snmp_server:
+    host: "{{ test_host }}"
+    port: "{{ test_port }}"
+    username: "{{ test_username }}"
+    password: "{{ test_password }}"
+    enable_password: "{{ test_enable_password }}"
+    read_timeout: "{{ test_read_timeout }}"
+    state: present
+    groups:
+      - name: "{{ test_snmp_group }}"
+        security_model: v3
+        security_level: authPriv
+        read_view: readview
+        write_view: writeview
+        notify_view: notifyview
+    users:
+      - name: "{{ test_snmp_user }}"
+        group: "{{ test_snmp_group }}"
+        version: "3"
+        auth_protocol: sha
+        auth_password: "{{ test_snmp_auth_password }}"
+        priv_protocol: des
+        priv_password: "{{ test_snmp_priv_password }}"
+  register: snmp_present
+  tags: [jetstream_snmp_server, snmp_present, never]
+
+- name: "[snmp_server] Assert SNMP configuration succeeded"
+  ansible.builtin.assert:
+    that:
+      - snmp_present is not failed
+      - snmp_present.changed | bool
+      - snmp_present.cmd is not search(test_snmp_auth_password)
+      - snmp_present.cmd is not search(test_snmp_priv_password)
+    fail_msg: "snmp_present failed: {{ snmp_present.msg | default('no msg') }}"
+  tags: [jetstream_snmp_server, snmp_present, never]
+
+# ---------------------------------------------------------------------------
+
+- name: "[snmp_server] Re-run same configuration (idempotency)"
+  lachlanstone.jetstream.jetstream_snmp_server:
+    host: "{{ test_host }}"
+    port: "{{ test_port }}"
+    username: "{{ test_username }}"
+    password: "{{ test_password }}"
+    enable_password: "{{ test_enable_password }}"
+    read_timeout: "{{ test_read_timeout }}"
+    state: present
+    groups:
+      - name: "{{ test_snmp_group }}"
+        security_model: v3
+        security_level: authPriv
+        read_view: readview
+        write_view: writeview
+        notify_view: notifyview
+    users:
+      - name: "{{ test_snmp_user }}"
+        group: "{{ test_snmp_group }}"
+        version: "3"
+        auth_protocol: sha
+        auth_password: "{{ test_snmp_auth_password }}"
+        priv_protocol: des
+        priv_password: "{{ test_snmp_priv_password }}"
+  register: snmp_idempotent
+  tags: [jetstream_snmp_server, snmp_idempotent, never]
+
+- name: "[snmp_server] Assert second run reported no change"
+  ansible.builtin.assert:
+    that:
+      - snmp_idempotent is not failed
+      - not (snmp_idempotent.changed | bool)
+    fail_msg: >
+      Second identical run should be idempotent.
+      changed={{ snmp_idempotent.changed }}, msg={{ snmp_idempotent.msg | default('no msg') }}
+  tags: [jetstream_snmp_server, snmp_idempotent, never]
+
+# ---------------------------------------------------------------------------
+
+- name: "[snmp_server] Rotate passwords with update_password: always"
+  lachlanstone.jetstream.jetstream_snmp_server:
+    host: "{{ test_host }}"
+    port: "{{ test_port }}"
+    username: "{{ test_username }}"
+    password: "{{ test_password }}"
+    enable_password: "{{ test_enable_password }}"
+    read_timeout: "{{ test_read_timeout }}"
+    users:
+      - name: "{{ test_snmp_user }}"
+        group: "{{ test_snmp_group }}"
+        version: "3"
+        auth_protocol: sha
+        auth_password: "RotatedAuth123!"
+        priv_protocol: des
+        priv_password: "RotatedPriv123!"
+        update_password: always
+  register: snmp_rotate
+  tags: [jetstream_snmp_server, snmp_rotate, never]
+
+- name: "[snmp_server] Assert password rotation succeeded"
+  ansible.builtin.assert:
+    that:
+      - snmp_rotate is not failed
+      - snmp_rotate.changed | bool
+    fail_msg: "snmp_rotate failed: {{ snmp_rotate.msg | default('no msg') }}"
+  tags: [jetstream_snmp_server, snmp_rotate, never]
+
+# ---------------------------------------------------------------------------
+# CHECK MODE
+# ---------------------------------------------------------------------------
+
+- name: "[snmp_server] Check mode predicts disabling the server"
+  lachlanstone.jetstream.jetstream_snmp_server:
+    host: "{{ test_host }}"
+    port: "{{ test_port }}"
+    username: "{{ test_username }}"
+    password: "{{ test_password }}"
+    enable_password: "{{ test_enable_password }}"
+    read_timeout: "{{ test_read_timeout }}"
+    state: absent
+  check_mode: true
+  register: snmp_check
+  tags: [jetstream_snmp_server, snmp_check_mode, never]
+
+- name: "[snmp_server] Assert check mode reported the change without sending"
+  ansible.builtin.assert:
+    that:
+      - snmp_check is not failed
+      - snmp_check.changed | bool
+      - snmp_check.commands_sent | default([]) | length == 0
+    fail_msg: "snmp_check failed: {{ snmp_check.msg | default('no msg') }}"
+  tags: [jetstream_snmp_server, snmp_check_mode, never]
+
+# ---------------------------------------------------------------------------
+# REMOVE USER, GROUP AND DISABLE SERVER
+# ---------------------------------------------------------------------------
+
+- name: "[snmp_server] Remove test user and group"
+  lachlanstone.jetstream.jetstream_snmp_server:
+    host: "{{ test_host }}"
+    port: "{{ test_port }}"
+    username: "{{ test_username }}"
+    password: "{{ test_password }}"
+    enable_password: "{{ test_enable_password }}"
+    read_timeout: "{{ test_read_timeout }}"
+    users:
+      - name: "{{ test_snmp_user }}"
+        group: "{{ test_snmp_group }}"
+        state: absent
+    groups:
+      - name: "{{ test_snmp_group }}"
+        security_model: v3
+        security_level: authPriv
+        state: absent
+  register: snmp_absent_entries
+  tags: [jetstream_snmp_server, snmp_absent_entries, never]
+
+- name: "[snmp_server] Assert user and group removal succeeded"
+  ansible.builtin.assert:
+    that:
+      - snmp_absent_entries is not failed
+    fail_msg: "snmp_absent_entries failed: {{ snmp_absent_entries.msg | default('no msg') }}"
+  tags: [jetstream_snmp_server, snmp_absent_entries, never]
+
+# ---------------------------------------------------------------------------
+
+- name: "[snmp_server] Disable the SNMP server"
+  lachlanstone.jetstream.jetstream_snmp_server:
+    host: "{{ test_host }}"
+    port: "{{ test_port }}"
+    username: "{{ test_username }}"
+    password: "{{ test_password }}"
+    enable_password: "{{ test_enable_password }}"
+    read_timeout: "{{ test_read_timeout }}"
+    state: absent
+  register: snmp_absent
+  tags: [jetstream_snmp_server, snmp_absent, never]
+
+- name: "[snmp_server] Assert server disable succeeded"
+  ansible.builtin.assert:
+    that:
+      - snmp_absent is not failed
+    fail_msg: "snmp_absent failed: {{ snmp_absent.msg | default('no msg') }}"
+  tags: [jetstream_snmp_server, snmp_absent, never]
+
+# ---------------------------------------------------------------------------
+# BAD DATA
+# ---------------------------------------------------------------------------
+
+- name: "[snmp_server][bad_data] User name longer than 16 characters"
+  lachlanstone.jetstream.jetstream_snmp_server:
+    host: "{{ test_host }}"
+    port: "{{ test_port }}"
+    username: "{{ test_username }}"
+    password: "{{ test_password }}"
+    enable_password: "{{ test_enable_password }}"
+    read_timeout: "{{ test_read_timeout }}"
+    users:
+      - name: "this_user_name_is_far_too_long"
+        group: "{{ test_snmp_group }}"
+        version: "3"
+        auth_protocol: sha
+        auth_password: "Password123!"
+        priv_protocol: des
+        priv_password: "Password123!"
+  register: snmp_bad_name
+  ignore_errors: true
+  tags: [jetstream_snmp_server, bad_data, never]
+
+- name: "[snmp_server][bad_data] Assert long user name failed"
+  ansible.builtin.assert:
+    that:
+      - snmp_bad_name is failed
+    fail_msg: "Expected failure for user name > 16 chars but task succeeded"
+  tags: [jetstream_snmp_server, bad_data, never]
+
+# ---------------------------------------------------------------------------
+
+- name: "[snmp_server][bad_data] Missing auth password"
+  lachlanstone.jetstream.jetstream_snmp_server:
+    host: "{{ test_host }}"
+    port: "{{ test_port }}"
+    username: "{{ test_username }}"
+    password: "{{ test_password }}"
+    enable_password: "{{ test_enable_password }}"
+    read_timeout: "{{ test_read_timeout }}"
+    users:
+      - name: ts_snmp_noauth
+        group: "{{ test_snmp_group }}"
+        version: "3"
+        auth_protocol: sha
+        priv_protocol: none
+  register: snmp_bad_noauth
+  ignore_errors: true
+  tags: [jetstream_snmp_server, bad_data, never]
+
+- name: "[snmp_server][bad_data] Assert missing auth password failed"
+  ansible.builtin.assert:
+    that:
+      - snmp_bad_noauth is failed
+    fail_msg: "Expected failure for missing auth_password but task succeeded"
+  tags: [jetstream_snmp_server, bad_data, never]
+
+# ---------------------------------------------------------------------------
+
+- name: "[snmp_server][bad_data] Invalid auth protocol choice"
+  lachlanstone.jetstream.jetstream_snmp_server:
+    host: "{{ test_host }}"
+    port: "{{ test_port }}"
+    username: "{{ test_username }}"
+    password: "{{ test_password }}"
+    enable_password: "{{ test_enable_password }}"
+    read_timeout: "{{ test_read_timeout }}"
+    users:
+      - name: ts_snmp_badproto
+        group: "{{ test_snmp_group }}"
+        version: "3"
+        auth_protocol: des
+        auth_password: "Password123!"
+        priv_protocol: none
+  register: snmp_bad_protocol
+  ignore_errors: true
+  tags: [jetstream_snmp_server, bad_data, never]
+
+- name: "[snmp_server][bad_data] Assert invalid auth protocol failed"
+  ansible.builtin.assert:
+    that:
+      - snmp_bad_protocol is failed
+    fail_msg: "Expected failure for invalid auth_protocol but task succeeded"
+  tags: [jetstream_snmp_server, bad_data, never]
