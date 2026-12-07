@@ -24,6 +24,7 @@ jetstream_connection_defaults:
 # ------------------------------------------------------------------
 jetstream_manage_system: false
 jetstream_manage_users: false
+jetstream_manage_snmp: false
 jetstream_manage_vlans: false
 jetstream_manage_interfaces: true
 jetstream_manage_acls: false
@@ -59,6 +60,26 @@ jetstream_users:
     password: password
     state: present
     update_password: on_create
+
+# ------------------------------------------------------------------
+# SNMP server (jetstream_snmp_server)
+# ------------------------------------------------------------------
+jetstream_snmp_state: present        # present starts the server, absent stops it
+jetstream_snmp_groups:
+  - name: snmpgroup
+    security_model: v3
+    security_level: authPriv
+    read_view: readview
+    write_view: writeview
+    notify_view: notifyview
+jetstream_snmp_users:
+  - name: snmpuser
+    group: snmpgroup
+    version: "3"
+    auth_protocol: sha
+    auth_password: AuthPass123
+    priv_protocol: des
+    priv_password: PrivPass123
 
 # ------------------------------------------------------------------
 # VLANs (jetstream_vlans)

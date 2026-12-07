@@ -11,6 +11,7 @@ Ansible modules that configure TP-Link JetStream switches over SSH (Netmiko, `de
 | `jetstream_vlans` | Configure VLANs and SVIs |
 | `jetstream_system` | Hostname, location, contact, DNS |
 | `jetstream_user` | Manage local switch user accounts |
+| `jetstream_snmp_server` | Manage the SNMP server, groups and users |
 | `jetstream_save` | Save running configuration to startup configuration |
 | `jetstream_command` | Run arbitrary CLI commands, optionally TextFSM-parsed |
 Docs: `ansible-doc lachlanstone.jetstream.jetstream_acls`.

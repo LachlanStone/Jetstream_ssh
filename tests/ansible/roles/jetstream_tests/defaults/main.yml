@@ -118,6 +118,14 @@ test_users:
     user_password: "TestUser1!"
 
 # ---------------------------------------------------------------------------
+# jetstream_snmp_server fixtures
+# ---------------------------------------------------------------------------
+test_snmp_group: "ts_snmpgroup"
+test_snmp_user: "ts_snmpuser"
+test_snmp_auth_password: "TestAuth123!"
+test_snmp_priv_password: "TestPriv123!"
+
+# ---------------------------------------------------------------------------
 # jetstream_acls fixtures
 # ---------------------------------------------------------------------------
 # ACL IDs are chosen high to avoid colliding with production ACLs

@@ -58,6 +58,13 @@
       tags: [jetstream_user, all_modules]
   tags: [jetstream_user, all_modules]
 
+- name: "Run jetstream_snmp_server tests"
+  ansible.builtin.include_tasks:
+    file: snmp_server.yml
+    apply:
+      tags: [jetstream_snmp_server, all_modules]
+  tags: [jetstream_snmp_server, all_modules]
+
 - name: "Run jetstream_acls tests"
   ansible.builtin.include_tasks:
     file: acls.yml

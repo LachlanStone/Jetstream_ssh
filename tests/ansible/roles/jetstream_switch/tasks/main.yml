@@ -21,6 +21,16 @@
     - jetstream_manage_users
     - jetstream_users | length > 0
 
+- name: SNMP server, groups and users
+  lachlanstone.jetstream.jetstream_snmp_server:
+    state: "{{ jetstream_snmp_state }}"
+    groups: "{{ jetstream_snmp_groups }}"
+    users: "{{ jetstream_snmp_users }}"
+  args: "{{ jetstream_connection_defaults }}"
+  when:
+    - jetstream_manage_snmp
+    - jetstream_snmp_state == 'absent' or jetstream_snmp_groups | length > 0 or jetstream_snmp_users | length > 0
+
 - name: VLANs and SVIs
   lachlanstone.jetstream.jetstream_vlans:
     vlans: "{{ jetstream_vlans }}"
