@@ -72,6 +72,13 @@
       tags: [jetstream_acls, all_modules]
   tags: [jetstream_acls, all_modules]
 
+- name: "Run jetstream_static_routes tests"
+  ansible.builtin.include_tasks:
+    file: static_routes.yml
+    apply:
+      tags: [jetstream_static_routes, all_modules]
+  tags: [jetstream_static_routes, all_modules]
+
 - name: "Run jetstream_save tests"
   ansible.builtin.include_tasks:
     file: save.yml

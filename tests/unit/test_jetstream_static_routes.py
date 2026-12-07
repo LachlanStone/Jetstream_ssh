@@ -1,0 +1,222 @@
+"""Unit tests for jetstream_static_routes and static_routes module_utils."""
+
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+from ansible_collections.lachlanstone.jetstream.plugins.module_utils.collector import (
+    ResultCollector,
+)
+from ansible_collections.lachlanstone.jetstream.plugins.module_utils.static_routes.static_route_builder import (
+    build_static_route_delta,
+)
+from ansible_collections.lachlanstone.jetstream.plugins.module_utils.static_routes.static_route_parsers import (
+    parse_running_config_static_routes,
+)
+from ansible_collections.lachlanstone.jetstream.plugins.modules import (
+    jetstream_static_routes as mod,
+)
+
+
+RUNNING_CONFIG_SAMPLE = """
+!
+hostname "switch-01"
+!
+ip route 0.0.0.0 0.0.0.0 10.10.10.1
+ip route 192.168.20.0 255.255.255.0 10.10.10.2 155
+!
+interface vlan 1
+ ip address 10.10.10.10 255.255.255.0
+!
+"""
+
+
+class TestStaticRouteParsers:
+    def test_parse_running_config_static_routes(self):
+        parsed = parse_running_config_static_routes(RUNNING_CONFIG_SAMPLE)
+        assert parsed == [
+            {
+                "destination": "0.0.0.0",
+                "mask": "0.0.0.0",
+                "gateway": "10.10.10.1",
+                "distance": None,
+            },
+            {
+                "destination": "192.168.20.0",
+                "mask": "255.255.255.0",
+                "gateway": "10.10.10.2",
+                "distance": 155,
+            },
+        ]
+
+    def test_parse_empty_output(self):
+        assert parse_running_config_static_routes("") == []
+
+
+class TestStaticRouteBuilder:
+    def test_add_route_without_distance(self):
+        route = {
+            "destination": "0.0.0.0",
+            "mask": "0.0.0.0",
+            "gateway": "10.10.10.1",
+            "distance": None,
+            "state": "present",
+        }
+        assert build_static_route_delta(route, current_routes=[]) == [
+            "ip route 0.0.0.0 0.0.0.0 10.10.10.1"
+        ]
+
+    def test_add_route_with_distance(self):
+        route = {
+            "destination": "192.168.20.0",
+            "mask": "255.255.255.0",
+            "gateway": "10.10.10.2",
+            "distance": 155,
+            "state": "present",
+        }
+        assert build_static_route_delta(route, current_routes=[]) == [
+            "ip route 192.168.20.0 255.255.255.0 10.10.10.2 155"
+        ]
+
+    def test_present_route_already_in_sync(self):
+        current = [
+            {
+                "destination": "0.0.0.0",
+                "mask": "0.0.0.0",
+                "gateway": "10.10.10.1",
+                "distance": None,
+            }
+        ]
+        route = {
+            "destination": "0.0.0.0",
+            "mask": "0.0.0.0",
+            "gateway": "10.10.10.1",
+            "distance": None,
+            "state": "present",
+        }
+        assert build_static_route_delta(route, current_routes=current) is None
+
+    def test_present_route_updates_distance(self):
+        current = [
+            {
+                "destination": "192.168.20.0",
+                "mask": "255.255.255.0",
+                "gateway": "10.10.10.2",
+                "distance": 100,
+            }
+        ]
+        route = {
+            "destination": "192.168.20.0",
+            "mask": "255.255.255.0",
+            "gateway": "10.10.10.2",
+            "distance": 155,
+            "state": "present",
+        }
+        assert build_static_route_delta(route, current_routes=current) == [
+            "ip route 192.168.20.0 255.255.255.0 10.10.10.2 155"
+        ]
+
+    def test_absent_route_removes_existing(self):
+        current = [
+            {
+                "destination": "0.0.0.0",
+                "mask": "0.0.0.0",
+                "gateway": "10.10.10.1",
+                "distance": None,
+            }
+        ]
+        route = {
+            "destination": "0.0.0.0",
+            "mask": "0.0.0.0",
+            "gateway": "10.10.10.1",
+            "state": "absent",
+        }
+        assert build_static_route_delta(route, current_routes=current) == [
+            "no ip route 0.0.0.0 0.0.0.0 10.10.10.1"
+        ]
+
+    def test_absent_route_already_missing(self):
+        route = {
+            "destination": "0.0.0.0",
+            "mask": "0.0.0.0",
+            "gateway": "10.10.10.1",
+            "state": "absent",
+        }
+        assert build_static_route_delta(route, current_routes=[]) is None
+
+    @pytest.mark.parametrize("bad_distance", [0, -1, 256])
+    def test_invalid_distance_raises(self, bad_distance):
+        route = {
+            "destination": "0.0.0.0",
+            "mask": "0.0.0.0",
+            "gateway": "10.10.10.1",
+            "distance": bad_distance,
+            "state": "present",
+        }
+        with pytest.raises(ValueError, match="between 1 and 255"):
+            build_static_route_delta(route, current_routes=[])
+
+
+class TestStaticRouteModule:
+    def test_configure_static_route_check_mode(self):
+        net_connect = MagicMock()
+        collector = ResultCollector()
+        route = {
+            "destination": "0.0.0.0",
+            "mask": "0.0.0.0",
+            "gateway": "10.10.10.1",
+            "distance": None,
+            "state": "present",
+        }
+        mod.configure_static_route(
+            net_connect, route, collector, check_mode=True, current_routes=[]
+        )
+        result = collector.return_info()
+        assert result["changed"] is True
+        step = result["steps"][0]
+        assert step["name"] == "configure_static_route:0.0.0.0/0.0.0.0->10.10.10.1"
+        assert step["changed"] is True
+        net_connect.send_command.assert_not_called()
+
+    def test_configure_static_route_applies_command(self):
+        net_connect = MagicMock()
+        collector = ResultCollector()
+        route = {
+            "destination": "0.0.0.0",
+            "mask": "0.0.0.0",
+            "gateway": "10.10.10.1",
+            "distance": 155,
+            "state": "present",
+        }
+        with patch.object(mod, "ensure_global_config") as mock_global, patch.object(
+            mod, "send_command", return_value=""
+        ) as mock_send:
+            mod.configure_static_route(
+                net_connect, route, collector, check_mode=False, current_routes=[]
+            )
+
+        mock_global.assert_called_once_with(net_connect)
+        mock_send.assert_called_once()
+        assert mock_send.call_args[0][1] == "ip route 0.0.0.0 0.0.0.0 10.10.10.1 155"
+        result = collector.return_info()
+        assert result["changed"] is True
+
+    def test_run_module_empty_routes(self):
+        fake_module = MagicMock()
+        fake_module.params = {
+            "host": "192.168.0.1",
+            "port": 22,
+            "username": "admin",
+            "password": "secret",
+            "enable_password": "",
+            "routes": [],
+        }
+        fake_module.check_mode = False
+        fake_module._verbosity = 0
+
+        with patch.object(mod, "ConnectHandler") as mock_connect:
+            mod.run_module(fake_module)
+
+        mock_connect.assert_not_called()
+        fake_module.exit_json.assert_called_once()
+        assert fake_module.exit_json.call_args.kwargs["changed"] is False

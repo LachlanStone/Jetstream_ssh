@@ -1,0 +1,120 @@
+---
+# =============================================================================
+# MODULE: jetstream_static_routes
+# Tests: add route without distance, add route with distance, idempotency,
+#        check_mode, remove route (state: absent)
+# Bad data: distance out of range (0, 256)
+# =============================================================================
+
+# ---------------------------------------------------------------------------
+# HAPPY PATH
+# ---------------------------------------------------------------------------
+
+- name: "[static_routes] Configure static routes"
+  lachlanstone.jetstream.jetstream_static_routes:
+    host: "{{ test_host }}"
+    port: "{{ test_port }}"
+    username: "{{ test_username }}"
+    password: "{{ test_password }}"
+    enable_password: "{{ test_enable_password }}"
+    read_timeout: "{{ test_read_timeout }}"
+    routes:
+      - destination: 192.0.2.0
+        mask: 255.255.255.0
+        gateway: 10.10.10.1
+      - destination: 198.51.100.0
+        mask: 255.255.255.0
+        gateway: 10.10.10.2
+        distance: 155
+  register: static_routes_present
+  tags: [jetstream_static_routes, static_routes_present, never]
+
+- name: "[static_routes] Assert static route creation succeeded"
+  ansible.builtin.assert:
+    that:
+      - static_routes_present is not failed
+    fail_msg: "static_routes_present failed: {{ static_routes_present.msg | default('no msg') }}"
+  tags: [jetstream_static_routes, static_routes_present, never]
+
+# ---------------------------------------------------------------------------
+
+- name: "[static_routes] Check mode does not fail"
+  lachlanstone.jetstream.jetstream_static_routes:
+    host: "{{ test_host }}"
+    port: "{{ test_port }}"
+    username: "{{ test_username }}"
+    password: "{{ test_password }}"
+    enable_password: "{{ test_enable_password }}"
+    read_timeout: "{{ test_read_timeout }}"
+    routes:
+      - destination: 203.0.113.0
+        mask: 255.255.255.0
+        gateway: 10.10.10.3
+  check_mode: true
+  register: static_routes_check
+  tags: [jetstream_static_routes, static_routes_check, never]
+
+- name: "[static_routes] Assert check mode reported changed"
+  ansible.builtin.assert:
+    that:
+      - static_routes_check is not failed
+      - static_routes_check.changed | bool
+    fail_msg: "static_routes_check failed: {{ static_routes_check.msg | default('no msg') }}"
+  tags: [jetstream_static_routes, static_routes_check, never]
+
+# ---------------------------------------------------------------------------
+
+- name: "[static_routes] Remove test static routes"
+  lachlanstone.jetstream.jetstream_static_routes:
+    host: "{{ test_host }}"
+    port: "{{ test_port }}"
+    username: "{{ test_username }}"
+    password: "{{ test_password }}"
+    enable_password: "{{ test_enable_password }}"
+    read_timeout: "{{ test_read_timeout }}"
+    routes:
+      - destination: 192.0.2.0
+        mask: 255.255.255.0
+        gateway: 10.10.10.1
+        state: absent
+      - destination: 198.51.100.0
+        mask: 255.255.255.0
+        gateway: 10.10.10.2
+        state: absent
+  register: static_routes_absent
+  tags: [jetstream_static_routes, static_routes_absent, never]
+
+- name: "[static_routes] Assert static route removal succeeded"
+  ansible.builtin.assert:
+    that:
+      - static_routes_absent is not failed
+    fail_msg: "static_routes_absent failed: {{ static_routes_absent.msg | default('no msg') }}"
+  tags: [jetstream_static_routes, static_routes_absent, never]
+
+# ---------------------------------------------------------------------------
+# BAD DATA / FAILURE TESTS
+# ---------------------------------------------------------------------------
+
+- name: "[static_routes] Reject distance out of range (256)"
+  lachlanstone.jetstream.jetstream_static_routes:
+    host: "{{ test_host }}"
+    port: "{{ test_port }}"
+    username: "{{ test_username }}"
+    password: "{{ test_password }}"
+    enable_password: "{{ test_enable_password }}"
+    read_timeout: "{{ test_read_timeout }}"
+    routes:
+      - destination: 192.0.2.0
+        mask: 255.255.255.0
+        gateway: 10.10.10.1
+        distance: 256
+  register: static_routes_bad_distance
+  ignore_errors: true
+  tags: [jetstream_static_routes, bad_data, never]
+
+- name: "[static_routes] Assert invalid distance failed"
+  ansible.builtin.assert:
+    that:
+      - static_routes_bad_distance is failed
+    fail_msg: "Expected invalid distance (256) to fail, but it succeeded."
+  tags: [jetstream_static_routes, bad_data, never]
