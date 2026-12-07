@@ -197,6 +197,12 @@ class TestDiffInterface(unittest.TestCase):
         self.assertIsNone(diff_interface(_desired({"pvid": 1}), running=running))
         self.assertEqual(diff_interface(_desired({"pvid": 10}), running=running)["pvid"], 10)
 
+    def test_pvid_one_is_unchanged_when_interface_block_absent(self):
+        # No interface block in running-config means VLAN 1; the switch never
+        # prints `switchport pvid 1`, so this must not resend forever.
+        self.assertIsNone(diff_interface(_desired({"pvid": 1}), running=None))
+        self.assertEqual(diff_interface(_desired({"pvid": 10}), running=None)["pvid"], 10)
+
 
 class TestConfigureInterface(unittest.TestCase):
     def test_switch_errors_stop_configuration(self):

@@ -308,12 +308,12 @@ def diff_interface(desired: dict, config=None, running=None):
         delta["description"] = description
         changed = True
 
-    # PVID.
+    # PVID. The switch never prints ``switchport pvid 1``, so a missing line --
+    # and a port with no interface block at all -- both mean the default, VLAN 1.
     pvid = desired.get("pvid")
     if pvid is not None:
         current_pvid = running.pvid if running is not None else None
-        # A physical port with no ``switchport pvid`` line is on VLAN 1.
-        if running is not None and current_pvid is None:
+        if current_pvid is None:
             current_pvid = 1
         if current_pvid != pvid:
             delta["pvid"] = pvid
