@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fix `jetstream_interfaces_v2` to reject a VLAN ID listed twice in one interface, either within a single VLAN list or across `vlans_untagged`, `vlans_tagged` and `vlans_disabled`. Validation runs before the device connection and fails the task with a message naming both categories.
+- Fix `jetstream_interfaces_v2` idempotency around the switch's implicit VLAN 1 state: a port with no `switchport general allowed vlan 1 untagged` line is parsed as having VLAN 1 untagged, a port with no running-config block is treated as default PVID 1, and `vlans_disabled` only emits a command for IDs currently allowed on the port. This stops `switchport pvid 1`, VLAN 1 membership and redundant `no switchport general allowed vlan` commands being resent on every run.
+- Document the current interface diff/VLAN rules in `docs/development/adding_interface_components.md` and refresh the `jetstream_interfaces_v2` flow diagram to match.
 - Fix config-mode timeouts when the prompt changes: `jetstream_system`, `jetstream_interfaces`, `jetstream_vlans` and `jetstream_user` now pass an explicit config prompt to `config_mode()` (e.g. after a hostname rename or when entering interface config mode), and interface commands use the interface config prompt as `expect_string`.
 - Fix `jetstream_interfaces` to prefer the running config's `port_type` over the desired value so 2.5G/10G ports are not addressed with the wrong interface type command.
 - Fix `jetstream_system` to read current state first (`show system-info`, `show running-config`) and skip commands the switch already matches, so `changed` reflects reality in normal and check mode; UTC/GMT/`+00:00` offsets now compare as the same value.

@@ -9,6 +9,39 @@ same diff/apply path; new fields go into `_v2` only.
 
 ---
 
+## Current behaviour
+
+The module reads `show interface configuration` (admin state, speed, duplex,
+description) and `show running-config` (port type, PVID, VLAN membership,
+acceptable frame type, description). `diff_interface()` only emits fields with
+an explicit desired value: `None` for scalars and `[]` for VLAN lists mean
+"leave untouched".
+
+- **Port type** comes from the running config when present, not from the
+  playbook default, so 2.5G/10G ports are not addressed as `gigabitEthernet`.
+- **PVID** defaults to VLAN 1 when the running-config block has no
+  `switchport pvid` line *or* when the block is absent entirely. Desired
+  `pvid: 1` therefore does not resend `switchport pvid 1` on every run.
+- **`vlans_tagged` / `vlans_untagged`** are additive: the desired IDs must be a
+  subset of the IDs the switch reports in that category. Extra IDs on the port
+  are kept. An empty list is left alone.
+- **`vlans_disabled`** is subtractive: a command is emitted only for desired
+  IDs that are currently allowed (tagged or untagged). With no interface block,
+  the only implicitly allowed ID is VLAN 1. This makes disabling idempotent.
+- **Implicit VLAN 1**: `parse_running_config()` records VLAN 1 as untagged for
+  every physical interface unless a line marks it tagged or disabled, because
+  the switch omits the untagged line for the default state.
+- **VLAN uniqueness** is validated per interface: `_validate_vlan_membership()`
+  in `jetstream_interfaces_v2.py` rejects an ID repeated in one list or present
+  in two of the three VLAN lists. It runs at the top of `run_module()`, before
+  `build_device()` and `ConnectHandler()`, and raises `ValueError` which
+  `main()` turns into `fail_json`. Example: `vlans_untagged: [110]` plus
+  `vlans_tagged: [110]` fails with "VLAN 110 is listed in both vlans_untagged
+  and vlans_tagged". The builder itself does not de-duplicate or choose between
+  contradictory categories.
+
+---
+
 ## Repository layout (relevant paths)
 
 ```
@@ -34,6 +67,9 @@ Every new interface parameter touches exactly **three files**:
 
 Nothing else. `configure_interface()` in the module calls `diff_interface()` and
 `build_commands()` and iterates the result — you do not touch that function for a new field.
+Cross-field validation is the exception: put checks that reject conflicting
+values (such as `_validate_vlan_membership()`) in the module, before the device
+connection.
 
 ---
 
@@ -177,14 +213,19 @@ python3 -c "import ast, pathlib; ast.parse(pathlib.Path('plugins/modules/jetstre
 | YAML field | Python key | Type | Default | CLI command emitted |
 |---|---|---|---|---|
 | `name` | `name` | str | — required | port ID portion of `interface <port-type> X/Y/Z` |
-| `port_type` | `port_type` | str | `"gigabitEthernet"` | interface prefix: `gigabitEthernet` / `two-gigabitEthernet` / `ten-gigabitEthernet` / `fastEthernet` |
+| `port_type` | `port_type` | str | `"gigabitEthernet"` (running config wins) | interface prefix: `gigabitEthernet` / `two-gigabitEthernet` / `ten-gigabitEthernet` / `fastEthernet` |
 | `speed` | `speed` | str | `None` (omitted) | `speed <value>` — choices: `10`, `100`, `1000`, `2500`, `10000`, `auto` |
 | `enabled` | `enabled` | bool | `None` (omitted) | `no shutdown` when `True`, `shutdown` when `False`, nothing when omitted |
-| `pvid` | `pvid` | int | `None` (omitted) | `switchport pvid <N>` |
-| `vlans_untagged` | `vlans_untagged` | list[int] | `[]` | `switchport general allowed vlan <N,...> untagged` |
-| `vlans_tagged` | `vlans_tagged` | list[int] | `[]` | `switchport general allowed vlan <N,...> tagged` |
-| `acceptable_frame_type` | `acceptable_frame_type` | str | `"all"` | `tagged` → `switchport acceptable frame tagged`; `all` → `switchport acceptable frame all` |
+| `pvid` | `pvid` | int | `None` (omitted) | `switchport pvid <N>`; missing running-config line or block means VLAN 1 |
+| `vlans_untagged` | `vlans_untagged` | list[int] | `[]` | `switchport general allowed vlan <N,...> untagged` (additive subset check) |
+| `vlans_tagged` | `vlans_tagged` | list[int] | `[]` | `switchport general allowed vlan <N,...> tagged` (additive subset check) |
+| `vlans_disabled` | `vlans_disabled` | list[int] | `[]` | `no switchport general allowed vlan <N,...>` (only for IDs currently allowed) |
+| `acceptable_frame_type` | `acceptable_frame_type` | str | `None` (omitted) | `tagged` → `switchport acceptable frame tagged`; `all` → `switchport acceptable frame all` |
 | `description` | `description` | str | `None` | `description <text>` (quoted if contains spaces) |
+
+A VLAN ID may appear only once in an interface, and in only one of
+`vlans_untagged`, `vlans_tagged` and `vlans_disabled`. The module fails the task
+before connecting when this rule is broken.
 
 ### `port_type` vs `speed` — important distinction
 
@@ -222,6 +263,13 @@ Omitting `port_type` defaults to `gigabitEthernet`, correct for the vast majorit
   instead of sending the remaining commands at global config.
 - No field in `argument_spec` may be `required: True` except `name`.
   Adding a required field breaks every existing playbook silently at runtime.
+- A VLAN ID may belong to at most one VLAN category per interface, and may not
+  be repeated in a list. `_validate_vlan_membership()` enforces this before any
+  device access; do not move the check into `build_commands()`, which is a pure
+  function and must not reject input.
+- Tagged/untagged membership is additive, disabled membership is subtractive,
+  and both comparisons are set-based, so re-sending an already-applied command
+  is a bug. A bare interface block also means untagged VLAN 1.
 
 ---
 
@@ -280,5 +328,5 @@ runs in check mode so the preview matches the commands that would run.
 
 ## Things not implemented (known limits)
 
-- **VLAN removal via `vlans_disabled` is list-based, not state-based.** There is no `state: absent` per interface. To remove a VLAN from a port, put its ID in `vlans_disabled`; there is no bulk "reset port to factory defaults" action. If needed, add a `state` param (`present` / `reset`) and a `build_reset_commands` builder.
+- **VLAN removal via `vlans_disabled` is list-based, not state-based.** There is no `state: absent` per interface. To remove a VLAN from a port, put its ID in `vlans_disabled`; there is no bulk "reset port to factory defaults" action. If needed, add a `state` param (`present` / `reset`) and a `build_reset_commands` builder. A VLAN ID cannot be in `vlans_disabled` and a membership list at the same time — the module fails validation instead of guessing which command wins.
 - **No TextFSM templates.** Parsing is done by hand-rolled regex in `interface_parsers.py`. If the switch firmware changes output format, the parsers break — unit tests pin the expected format.

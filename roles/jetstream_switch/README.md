@@ -13,7 +13,7 @@ Role template that drives every module in the `lachlanstone.jetstream` collectio
 1. **System** – `jetstream_system`: hostname, location, contact, LLDP, DNS, NTP.
 2. **Users** – `jetstream_user`: local accounts (privilege level, secrets, update policy).
 3. **VLANs** – `jetstream_vlans`: VLANs and optional SVIs (static IP or DHCP).
-4. **Interfaces** – `jetstream_interfaces_v2`, configured through `jetstream_interfaces`: state, description, speed, PVID, tagged/untagged VLANs.
+4. **Interfaces** – `jetstream_interfaces_v2`, configured through `jetstream_interfaces`: state, description, speed, PVID, tagged/untagged/disabled VLANs. A VLAN ID may appear only once per interface and in only one VLAN category; the module fails the task before connecting if it does not.
 5. **ACLs** – `jetstream_acls`: creation, rules, VLAN binding, removal (looped over `jetstream_acls`).
 6. **Ad-hoc commands** – `jetstream_command`: any extra CLI commands.
 7. **Save** – `jetstream_save`: persist running config to startup.
@@ -110,4 +110,5 @@ A ready-made calling play lives in `extras/jetstream_switch_example.yml`.
 
 * All modules require `netmiko`; install with `pip install netmiko`.
 * `check_mode` is supported by `jetstream_interfaces_v2`, `jetstream_system`, `jetstream_user`, `jetstream_acls`, `jetstream_vlans` and `jetstream_save`.
+* `jetstream_interfaces_v2` treats VLAN 1 as implicitly untagged when the switch omits the membership line, and treats a missing interface block as default PVID 1. Desired `pvid: 1` and `vlans_untagged: [1]` therefore do not resend commands on every run.
 * Change `jetstream_save_command` to `write` on firmware that does not accept `copy running-config startup-config`.
