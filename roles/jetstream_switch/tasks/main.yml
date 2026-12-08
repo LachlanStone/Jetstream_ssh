@@ -30,7 +30,7 @@
     - jetstream_vlans | length > 0
 
 - name: Interfaces
-  lachlanstone.jetstream.jetstream_interfaces_v2:
+  lachlanstone.jetstream.jetstream_interfaces:
     interfaces: "{{ item }}"
   args: "{{ jetstream_connection_defaults }}"
   when:

@@ -9,14 +9,15 @@ __metaclass__ = type
 DOCUMENTATION = r"""
 ---
 module: jetstream_interfaces
-short_description: Configure physical interfaces on TP-Link JetStream switches
+short_description: Configure physical interfaces on TP-Link JetStream switches (idempotent)
 description:
   - Connects to a TP-Link JetStream (Omada) switch over SSH with Netmiko and pushes per-interface settings
     such as speed, state, description, PVID and VLAN membership.
-  - Reads the current interface state first (C(show interface configuration) and
-    C(show running-config)) and only sends the commands for settings that differ, so it reports
-    C(changed=false) when the interfaces already match the desired state.
-version_added: "0.1.0"
+  - Reads the current interface state first (C(show interface configuration) and C(show running-config))
+    and only sends the commands for settings that differ, so it reports C(changed=false) when the
+    interfaces already match the desired state.
+  - Settings omitted from an C(interfaces) entry are left untouched.
+version_added: "1.2.0"
 author:
   - Lachlan Stone (@lachlanstone)
 requirements:
@@ -63,44 +64,47 @@ options:
         choices: [gigabitEthernet, two-gigabitEthernet, ten-gigabitEthernet, fastEthernet]
         default: gigabitEthernet
       speed:
-        description: Port speed in Mbps, or V(auto).
+        description: Port speed in Mbps, or V(auto). Omit to leave the port speed untouched.
         type: str
         choices: ["10", "100", "1000", "2500", "10000", auto]
       enabled:
-        description: Whether the port is administratively enabled.
+        description: Whether the port is administratively enabled. Omit to leave untouched.
         type: bool
       description:
-        description: Port description.
+        description:
+          - Port description. Omit to leave untouched; an empty string clears the description.
         type: str
       pvid:
-        description: Port VLAN ID for untagged traffic.
+        description: Port VLAN ID for untagged traffic. Omit to leave untouched.
         type: int
       vlans_untagged:
-        description: VLAN IDs the port carries untagged.
+        description: VLAN IDs the port carries untagged. Omit to leave untouched.
         type: list
         elements: int
         default: []
       vlans_tagged:
-        description: VLAN IDs the port carries tagged.
+        description: VLAN IDs the port carries tagged. Omit to leave untouched.
         type: list
         elements: int
         default: []
       vlans_disabled:
-        description: VLAN IDs removed from the port.
+        description: VLAN IDs removed from the port. Omit to leave untouched.
         type: list
         elements: int
         default: []
       acceptable_frame_type:
-        description: Frame types the port accepts.
+        description: Frame types the port accepts. Omit to leave untouched.
         type: str
         choices: [all, tagged]
-        default: all
 notes:
   - Supports check mode.
+  - An omitted PVID in a physical interface's running-config block is treated as the default VLAN 1.
+  - Fails if a VLAN ID is listed more than once in an interface, either within one VLAN list or across vlans_untagged, vlans_tagged and vlans_disabled.
+  - Fails if a requested port is absent from the interface configuration or the switch rejects a command.
 """
 
 EXAMPLES = r"""
-- name: Configure two access ports
+- name: Configure two access ports (idempotent)
   lachlanstone.jetstream.jetstream_interfaces:
     host: 192.0.2.10
     username: admin
@@ -125,7 +129,7 @@ switch:
   returned: always
   type: str
 changed:
-  description: Whether any configuration command was sent.
+  description: Whether any configuration command was sent (or would be sent in check mode).
   returned: always
   type: bool
 check_mode:
@@ -158,7 +162,6 @@ from ansible_collections.lachlanstone.jetstream.plugins.module_utils.collector i
 )
 from ansible_collections.lachlanstone.jetstream.plugins.module_utils.config_mode import (
     CONFIG_PROMPT,
-    INTERFACE_CONFIG_PROMPT,
     ensure_global_config,
     require_config_mode,
 )
@@ -197,7 +200,34 @@ if logging_enabled and not logger.handlers:
 # Core logic
 # ---------------------------------------------------------------------------
 
-# Entering `interface ...` changes the prompt from (config)# to (config-if)#.
+_VLAN_CATEGORIES = ("vlans_untagged", "vlans_tagged", "vlans_disabled")
+
+
+def _validate_vlan_membership(iface):
+    """Reject a VLAN ID listed twice in or across VLAN membership categories.
+
+    Adding a VLAN as both tagged and untagged (or adding then disabling it)
+    produces contradictory commands whose result depends on command order.
+    Fail before connecting to the switch instead of silently picking a winner.
+    """
+    seen = {}
+    for key in _VLAN_CATEGORIES:
+        for vlan in iface.get(key) or []:
+            if vlan in seen:
+                if seen[vlan] == key:
+                    raise ValueError(
+                        f"Interface {iface['name']}: VLAN {vlan} is listed twice "
+                        f"in {key}."
+                    )
+                raise ValueError(
+                    f"Interface {iface['name']}: VLAN {vlan} is listed in both "
+                    f"{seen[vlan]} and {key}. A VLAN may belong to only one VLAN "
+                    "category per interface."
+                )
+            seen[vlan] = key
+
+
+# Entering `interface ...` changes the prompt from (config)# to (config-if)#; match both.
 _CONFIG_PROMPT = CONFIG_PROMPT
 _CLI_ERROR = re.compile(
     r"^\s*%?\s*(?:error\b|invalid input\b|incomplete command\b)",
@@ -205,9 +235,7 @@ _CLI_ERROR = re.compile(
 )
 
 
-def configure_interface(
-    net_connect, iface, collector, check_mode, config=None, running=None
-):
+def configure_interface(net_connect, iface, config, running, collector, check_mode):
     """Push only the differing settings for one interface to the device.
 
     Computes the delta between the desired entry and the current state, then
@@ -218,12 +246,10 @@ def configure_interface(
         net_connect: Active Netmiko connection (already in config mode when
             ``check_mode`` is False).
         iface (dict): One interface entry from ``module.params['interfaces']``.
+        config (InterfaceConfig|None): Current state from ``show interface configuration``.
+        running (RunningConfigInterface|None): Current state from ``show running-config``.
         collector (ResultCollector): Shared result accumulator.
         check_mode (bool): When True, skip sending; report what would change.
-        config (InterfaceConfig|None): Current state from
-            ``show interface configuration``.
-        running (RunningConfigInterface|None): Current state from
-            ``show running-config``.
     """
     name = iface["name"]
     settings = {key: value for key, value in iface.items() if key != "name"}
@@ -272,20 +298,14 @@ def configure_interface(
             output = send_command(
                 net_connect,
                 cmd,
-                expect_string=(
-                    INTERFACE_CONFIG_PROMPT
-                    if cmd.startswith("interface ")
-                    else _CONFIG_PROMPT
-                ),
+                expect_string=_CONFIG_PROMPT,
                 retries=1,
                 mode_aware=True,
             )
         stdout_parts.append(f"# {cmd}\n{output}".strip())
         logger.info("Sent: %s | Output: %s", cmd, output.strip())
         if _CLI_ERROR.search(output):
-            raise RuntimeError(
-                f"Interface {name}: command {cmd!r} failed: {output.strip()}"
-            )
+            raise RuntimeError(f"Interface {name}: command {cmd!r} failed: {output.strip()}")
 
         # `interface ...` must actually switch the CLI into interface mode.
         if cmd.startswith("interface "):
@@ -307,7 +327,11 @@ def configure_interface(
 
 
 def run_module(module):
-    """Open SSH connection and configure every requested interface."""
+    """Open SSH connection, read current state, and apply only the deltas."""
+    interfaces = module.params.get("interfaces") or []
+    for iface in interfaces:
+        _validate_vlan_membership(iface)
+
     device = build_device(module)
 
     collector = ResultCollector()
@@ -317,13 +341,14 @@ def run_module(module):
         verbosity=module._verbosity,
     )
 
-    interfaces = module.params.get("interfaces") or []
-
     with ConnectHandler(**device) as net_connect:
         net_connect.enable()
         if not module.check_mode:
-            net_connect.config_mode(pattern=CONFIG_PROMPT)
+            net_connect.config_mode()
 
+        # Reads work in privileged mode. On a real run, config mode is entered
+        # before the reads to keep the proven session sequence; check mode never
+        # enters or leaves a config context.
         configs = get_interface_configuration(net_connect)
         running_interfaces = get_running_config(net_connect)
 
@@ -341,10 +366,10 @@ def run_module(module):
             configure_interface(
                 net_connect,
                 iface,
+                config_by_port.get(port_id),
+                running_by_port.get(port_id),
                 collector,
                 module.check_mode,
-                config=config_by_port.get(port_id),
-                running=running_by_port.get(port_id),
             )
 
     result = collector.return_info()
@@ -416,7 +441,7 @@ def main():
                     "acceptable_frame_type": {
                         "type": "str",
                         "required": False,
-                        "default": "all",
+                        "default": None,
                         "choices": ["all", "tagged"],
                     },
                 },

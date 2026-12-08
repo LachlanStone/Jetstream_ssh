@@ -401,7 +401,7 @@ For bad data tests:
 
 ## Notes
 
-- The `jetstream_vlans` and `jetstream_interfaces` modules do not read current state before writing. They always report `changed: true` when commands are sent. There is no `state: absent` for VLANs — VLANs created by the test suite persist on the switch.
+- `jetstream_vlans` does not read current state before writing; it reports `changed: true` whenever commands are sent. `jetstream_interfaces` does read current state and only reports `changed: true` when the switch differs from the desired settings. There is no `state: absent` for VLANs — VLANs created by the test suite persist on the switch.
 - ACL tests use IDs 1901–1905 and 1999. These must not exist in your production configuration before running.
 - User tests prefix all names with `ts_` and tear down on completion. The teardown uses `ignore_errors: true` so a partially completed run still cleans up what it can.
 - The `jetstream_command` module does not support check mode and does not return `msg`/`switch`/`changed` in the standard shape — it returns a `commands[]` list.

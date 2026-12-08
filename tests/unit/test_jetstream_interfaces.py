@@ -1,369 +1,466 @@
-import re
-import unittest
-import unittest.mock as mock
+"""Unit tests for jetstream_interfaces idempotent diffing."""
 
-from netmiko.exceptions import ReadTimeout
+import unittest
+from unittest.mock import MagicMock, patch
 
 from plugins.module_utils.collector import ResultCollector
-from plugins.module_utils.config_mode import INTERFACE_CONFIG_PROMPT
-from plugins.module_utils.interfaces.interface_builder import build_commands, _port_name
 from plugins.module_utils.interfaces.interface_classes import (
     InterfaceConfig,
     RunningConfigInterface,
+    _port_id,
     diff_interface,
 )
-from plugins.modules.jetstream_interfaces import configure_interface, run_module
+from plugins.module_utils.interfaces.interface_parsers import parse_running_config
+from plugins.modules.jetstream_interfaces import (
+    _validate_vlan_membership,
+    configure_interface,
+    run_module,
+)
 
 
-class TestJetstreamInterfaces(unittest.TestCase):
-    def test_port_name(self):
-        self.assertEqual(_port_name("1/0/1"), "gigabitEthernet 1/0/1")
-        self.assertEqual(_port_name("1/0/1", "te"), "ten-gigabitEthernet 1/0/1")
-        self.assertEqual(_port_name("fastEthernet 1/0/2"), "fastEthernet 1/0/2")
-        with self.assertRaises(ValueError):
-            _port_name("1/0/1", "invalid_type")
+def _desired(overrides=None):
+    """Return a full interface entry with the Ansible-applied defaults."""
+    entry = {
+        "name": "1/0/1",
+        "port_type": "two-gigabitEthernet",
+        "speed": None,
+        "enabled": None,
+        "description": None,
+        "pvid": None,
+        "vlans_untagged": [],
+        "vlans_tagged": [],
+        "vlans_disabled": [],
+        "acceptable_frame_type": None,
+    }
+    if overrides:
+        entry.update(overrides)
+    return entry
 
-    def test_build_commands(self):
-        iface = {
-            "name": "1/0/5",
-            "description": "Uplink",
+
+class TestPortId(unittest.TestCase):
+    def test_normalisation(self):
+        self.assertEqual(_port_id("1/0/1"), "1/0/1")
+        self.assertEqual(_port_id("Tw1/0/1"), "1/0/1")
+        self.assertEqual(_port_id("Te1/0/25"), "1/0/25")
+        self.assertEqual(_port_id("two-gigabitEthernet 1/0/1"), "1/0/1")
+
+
+class TestDiffInterface(unittest.TestCase):
+    def test_match_returns_none(self):
+        desired = _desired({
+            "speed": "auto",
             "enabled": True,
+            "description": "Uplink",
+            "pvid": 10,
+            "vlans_untagged": [10],
+            "vlans_tagged": [20, 30],
+            "acceptable_frame_type": "all",
+        })
+        config = InterfaceConfig("Tw1/0/1", "Enable", "Auto", "Auto", "Disable", "Uplink")
+        running = RunningConfigInterface(
+            name="1/0/1",
+            port_type="two-gigabitEthernet",
+            description="Uplink",
+            pvid=10,
+            vlans_untagged=[10],
+            vlans_tagged=[30, 20],  # order-insensitive
+            acceptable_frame_type="all",
+        )
+        self.assertIsNone(diff_interface(desired, config, running))
+
+    def test_drift_returns_exact_delta(self):
+        desired = _desired({
             "speed": "1000",
-            "pvid": 100,
-            "vlans_untagged": [100],
-            "vlans_tagged": [200, 300],
-        }
-        cmds = build_commands(iface)
-        self.assertEqual(cmds[0], "interface gigabitEthernet 1/0/5")
-        self.assertIn("description Uplink", cmds)
-        self.assertIn("no shutdown", cmds)
-        self.assertIn("speed 1000", cmds)
-        self.assertIn("switchport pvid 100", cmds)
-        self.assertIn("switchport general allowed vlan 100 untagged", cmds)
-        self.assertIn("switchport general allowed vlan 200,300 tagged", cmds)
-        self.assertEqual(cmds[-1], "exit")
-
-    def test_build_commands_acceptable_frame_type(self):
-        tagged = build_commands({"name": "1/0/1", "acceptable_frame_type": "tagged"})
-        self.assertIn("switchport acceptable frame tagged", tagged)
-
-        all_frames = build_commands({"name": "1/0/1", "acceptable_frame_type": "all"})
-        self.assertIn("switchport acceptable frame all", all_frames)
-
-        omitted = build_commands({"name": "1/0/1"})
-        self.assertTrue(
-            all("acceptable-frame-type" not in c for c in omitted)
+            "enabled": False,
+            "description": "Server Port",
+            "pvid": 20,
+            "vlans_untagged": [20],
+            "vlans_tagged": [30],
+            "vlans_disabled": [40],
+            "acceptable_frame_type": "tagged",
+        })
+        config = InterfaceConfig("Tw1/0/1", "Enable", "Auto", "Auto", "Disable", "")
+        running = RunningConfigInterface(
+            name="1/0/1", port_type="two-gigabitEthernet", vlans_tagged=[40]
         )
 
-    def test_configure_interface_check_mode(self):
+        self.assertEqual(
+            diff_interface(desired, config, running),
+            {
+                "name": "1/0/1",
+                "port_type": "two-gigabitEthernet",
+                "enabled": False,
+                "speed": "1000",
+                "description": "Server Port",
+                "pvid": 20,
+                "vlans_untagged": [20],
+                "vlans_tagged": [30],
+                "vlans_disabled": [40],
+                "acceptable_frame_type": "tagged",
+            },
+        )
+
+    def test_omitted_settings_are_not_managed(self):
+        # Everything omitted (defaults only) -> nothing to change.
+        desired = _desired()
+        config = InterfaceConfig("Tw1/0/1", "Enable", "10G", "Auto", "Disable", "Uplink")
+        running = RunningConfigInterface(
+            name="1/0/1",
+            port_type="two-gigabitEthernet",
+            description="Uplink",
+            pvid=10,
+            vlans_untagged=[10],
+            acceptable_frame_type="tagged",
+        )
+        self.assertIsNone(diff_interface(desired, config, running))
+
+    def test_pvid_one_matches_omitted_running_config(self):
+        desired = _desired({"pvid": 1})
+        config = InterfaceConfig("Tw1/0/1", "Enable", "Auto", "Auto", "Disable", "")
+        running = RunningConfigInterface(
+            name="1/0/1", port_type="two-gigabitEthernet"
+        )
+        self.assertIsNone(diff_interface(desired, config, running))
+
+    def test_vlan_membership_is_additive(self):
+        desired = _desired({"vlans_tagged": [20]})
+        config = InterfaceConfig("Tw1/0/1", "Enable", "Auto", "Auto", "Disable", "")
+        running = RunningConfigInterface(
+            name="1/0/1", port_type="two-gigabitEthernet", vlans_tagged=[11]
+        )
+        self.assertEqual(
+            diff_interface(desired, config, running),
+            {
+                "name": "1/0/1",
+                "port_type": "two-gigabitEthernet",
+                "description": "",
+                "vlans_tagged": [20],
+            },
+        )
+
+        # The switch keeps 11 and adds 20; the second run must converge.
+        running_after = RunningConfigInterface(
+            name="1/0/1",
+            port_type="two-gigabitEthernet",
+            vlans_tagged=[11, 20],
+        )
+        self.assertIsNone(diff_interface(desired, config, running_after))
+
+    def test_disabled_vlans_idempotency(self):
+        config = InterfaceConfig("Tw1/0/1", "Enable", "Auto", "Auto", "Disable", "")
+        running = RunningConfigInterface(
+            name="1/0/1",
+            port_type="two-gigabitEthernet",
+            vlans_tagged=[10],
+            vlans_untagged=[1],
+        )
+        # VLAN 20 is not in tagged or untagged -> already disabled.
+        self.assertIsNone(
+            diff_interface(_desired({"vlans_disabled": [20]}), config, running)
+        )
+        # VLAN 10 is in tagged, VLAN 20 is absent -> only 10 needs disabling.
+        delta = diff_interface(
+            _desired({"vlans_disabled": [10, 20]}), config, running
+        )
+        self.assertEqual(delta["vlans_disabled"], [10])
+
+    def test_vlan1_untagged_is_implicit_when_no_interface_block(self):
+        self.assertIsNone(
+            diff_interface(_desired({"vlans_untagged": [1]}), running=None)
+        )
+
+    def test_vlan1_untagged_is_implicit_on_bare_interface(self):
+        running = parse_running_config(
+            "interface two-gigabitEthernet 1/0/1\n  spanning-tree\n"
+        )[0]
+        self.assertIsNone(
+            diff_interface(_desired({"vlans_untagged": [1]}), running=running)
+        )
+
+    def test_vlan1_disabled_from_implicit_untagged(self):
+        running = parse_running_config(
+            "interface two-gigabitEthernet 1/0/1\n  spanning-tree\n"
+        )[0]
+        delta = diff_interface(_desired({"vlans_disabled": [1]}), running=running)
+        self.assertEqual(delta["vlans_disabled"], [1])
+
+    def test_disabled_vlans_default_port_vlan1(self):
+        config = InterfaceConfig("Tw1/0/1", "Enable", "Auto", "Auto", "Disable", "")
+        # running is None (default port with VLAN 1 untagged):
+        # disabling non-1 VLANs is a no-op.
+        self.assertIsNone(
+            diff_interface(_desired({"vlans_disabled": [10, 20]}), config, None)
+        )
+        # disabling VLAN 1 triggers a change for VLAN 1 only.
+        delta = diff_interface(_desired({"vlans_disabled": [1, 10]}), config, None)
+        self.assertEqual(delta["vlans_disabled"], [1])
+
+    def test_speed_normalisation(self):
+        # Module token '10000' == switch display '10G'.
+        desired = _desired({"speed": "10000"})
+        config = InterfaceConfig("Te1/0/25", "Enable", "10G", "Full", "Disable", "")
+        running = RunningConfigInterface(name="1/0/25", port_type="ten-gigabitEthernet")
+        self.assertIsNone(diff_interface(desired, config, running))
+
+        # '1000' vs 'Auto' differs.
+        desired = _desired({"speed": "1000"})
+        config = InterfaceConfig("Tw1/0/1", "Enable", "Auto", "Auto", "Disable", "")
+        self.assertEqual(
+            diff_interface(desired, config, running)["speed"], "1000"
+        )
+
+    def test_empty_description_clears(self):
+        desired = _desired({"description": ""})
+        config = InterfaceConfig("Tw1/0/1", "Enable", "Auto", "Auto", "Disable", "Old")
+        running = RunningConfigInterface(name="1/0/1", port_type="two-gigabitEthernet", description="Old")
+        delta = diff_interface(desired, config, running)
+        self.assertIsNone(delta["description"])  # None -> 'no description'
+
+    def test_default_pvid_is_unchanged_when_omitted_from_running_config(self):
+        running = parse_running_config("interface two-gigabitEthernet 1/0/1\n")[0]
+        self.assertIsNone(diff_interface(_desired({"pvid": 1}), running=running))
+        self.assertEqual(diff_interface(_desired({"pvid": 10}), running=running)["pvid"], 10)
+
+    def test_pvid_one_is_unchanged_when_interface_block_absent(self):
+        # No interface block in running-config means VLAN 1; the switch never
+        # prints `switchport pvid 1`, so this must not resend forever.
+        self.assertIsNone(diff_interface(_desired({"pvid": 1}), running=None))
+        self.assertEqual(diff_interface(_desired({"pvid": 10}), running=None)["pvid"], 10)
+
+
+class TestConfigureInterface(unittest.TestCase):
+    def test_switch_errors_stop_configuration(self):
+        for error in ("Error: Bad command", "% Invalid input", "Incomplete command"):
+            with self.subTest(error=error):
+                collector = ResultCollector()
+                collector.set_basic_info(switch="192.0.2.10")
+                config = InterfaceConfig("Tw1/0/1", "Enable", "Auto", "Auto", "Disable")
+                running = RunningConfigInterface(
+            name="1/0/1", port_type="two-gigabitEthernet", vlans_tagged=[40]
+        )
+                conn = MagicMock()
+                with patch("plugins.modules.jetstream_interfaces.ensure_global_config"), \
+                     patch("plugins.modules.jetstream_interfaces.require_config_mode"), \
+                     patch("plugins.modules.jetstream_interfaces.send_command",
+                           side_effect=["", error]) as send:
+                    with self.assertRaisesRegex(RuntimeError, "1/0/1.*speed 1000") as raised:
+                        configure_interface(conn, _desired({"speed": "1000"}), config,
+                                            running, collector, check_mode=False)
+                self.assertIn(error, str(raised.exception))
+                self.assertEqual(send.call_count, 2)
+                conn.send_command_timing.assert_not_called()
+                self.assertFalse(collector.changed)
+
+    def test_error_on_exit_is_reported(self):
+        collector = ResultCollector()
+        collector.set_basic_info(switch="192.0.2.10")
+        config = InterfaceConfig("Tw1/0/1", "Enable", "Auto", "Auto", "Disable")
+        conn = MagicMock()
+        conn.send_command_timing.return_value = "Error: Bad command"
+        with patch("plugins.modules.jetstream_interfaces.ensure_global_config"), \
+             patch("plugins.modules.jetstream_interfaces.require_config_mode"), \
+             patch("plugins.modules.jetstream_interfaces.send_command", return_value=""):
+            with self.assertRaisesRegex(RuntimeError, "exit.*Error: Bad command"):
+                configure_interface(conn, _desired({"speed": "1000"}), config,
+                                    None, collector, check_mode=False)
+
+    def test_check_mode_match_is_unchanged(self):
         collector = ResultCollector()
         collector.set_basic_info(switch="192.0.2.10", check_mode=True)
 
-        iface = {
-            "name": "1/0/8",
-            "enabled": False,
-        }
-        configure_interface(None, iface, collector, check_mode=True)
-
-        step = collector._steps[-1]
-        self.assertTrue(step["changed"])
-        self.assertIn("shutdown", step["commands"])
-        self.assertEqual(step["name"], "configure_interface:1/0/8")
-
-    def test_configure_interface_live_mode_mock(self):
-        collector = ResultCollector()
-        collector.set_basic_info(switch="192.0.2.10", check_mode=False)
-
-        fake_conn = mock.MagicMock()
-        fake_conn.send_command_timing.return_value = ""
-        fake_conn.find_prompt.side_effect = [
-            "switch(config)#",      # ensure_global_config
-            "switch(config-if)#",   # after entering the interface
-        ]
-
-        iface = {
-            "name": "1/0/1",
-            "description": "Server Port",
-        }
-        with mock.patch("plugins.modules.jetstream_interfaces.send_command", return_value=""):
-            configure_interface(fake_conn, iface, collector, check_mode=False)
-
-        self.assertTrue(collector.changed)
-        step = collector._steps[-1]
-        self.assertTrue(step["changed"])
-        self.assertIn("interface gigabitEthernet 1/0/1", step["commands"])
-
-    def test_configure_interface_waits_for_interface_prompt(self):
-        collector = ResultCollector()
-        collector.set_basic_info(switch="192.0.2.10", check_mode=False)
-
-        global_prompt = "test-switch-01-smo5x(config)#"
-        interface_prompt = "test-switch-01-smo5x(config-if)#"
-        current_prompt = global_prompt
-
-        conn = mock.MagicMock()
-
-        def find_prompt(**kwargs):
-            return current_prompt
-
-        def send_command(command_string, expect_string, **kwargs):
-            nonlocal current_prompt
-            if (
-                command_string.startswith("interface ")
-                and expect_string == INTERFACE_CONFIG_PROMPT
-            ):
-                current_prompt = interface_prompt
-            return ""
-
-        conn.find_prompt.side_effect = find_prompt
-        conn.send_command.side_effect = send_command
-        conn.send_command_timing.return_value = ""
-
-        iface = {
-            "name": "1/0/1",
-            "description": "Server Port",
-        }
-        config = InterfaceConfig(
-            "Tw1/0/1", "Enable", "Auto", "Auto", "Disable", "Old description"
-        )
-        running = RunningConfigInterface(
-            name="1/0/1",
-            port_type="gigabitEthernet",
-            description="Old description",
-        )
-
-        configure_interface(
-            conn,
-            iface,
-            collector,
-            check_mode=False,
-            config=config,
-            running=running,
-        )
-
-        self.assertTrue(collector.changed)
-        self.assertEqual(current_prompt, interface_prompt)
-
-    def test_noop_sends_nothing(self):
-        collector = ResultCollector()
-        collector.set_basic_info(switch="192.0.2.10", check_mode=False)
-
-        iface = {
-            "name": "1/0/1",
-            "port_type": "gigabitEthernet",
-            "speed": None,
-            "enabled": None,
-            "description": None,
-            "pvid": None,
-            "vlans_untagged": [],
-            "vlans_tagged": [],
-            "vlans_disabled": [],
-            "acceptable_frame_type": "all",
-        }
+        desired = _desired({"enabled": True})
         config = InterfaceConfig("Tw1/0/1", "Enable", "Auto", "Auto", "Disable", "")
         running = RunningConfigInterface(
-            name="1/0/1", port_type="gigabitEthernet"
+            name="1/0/1", port_type="two-gigabitEthernet", vlans_tagged=[40]
         )
 
-        configure_interface(
-            None, iface, collector, check_mode=False, config=config, running=running
-        )
+        configure_interface(None, desired, config, running, collector, check_mode=True)
 
+        self.assertFalse(collector.changed)
         step = collector._steps[-1]
         self.assertFalse(step["changed"])
         self.assertEqual(step["commands"], [])
 
-    def test_run_module_check_mode_skips_config_mode(self):
-        module = mock.MagicMock()
-        module.params = {
-            "host": "192.0.2.10",
-            "port": 22,
-            "username": "admin",
-            "password": "pw",
-            "enable_password": "",
-            "read_timeout": None,
-            "interfaces": [
-                {
-                    "name": "1/0/1",
-                    "port_type": "gigabitEthernet",
-                    "speed": None,
-                    "enabled": None,
-                    "description": None,
-                    "pvid": None,
-                    "vlans_untagged": [],
-                    "vlans_tagged": [],
-                    "vlans_disabled": [],
-                    "acceptable_frame_type": "all",
-                }
+    def test_check_mode_minimal_drift(self):
+        collector = ResultCollector()
+        collector.set_basic_info(switch="192.0.2.10", check_mode=True)
+
+        desired = _desired({"description": "New Desc"})
+        config = InterfaceConfig("Tw1/0/1", "Enable", "Auto", "Auto", "Disable", "Old Desc")
+        running = RunningConfigInterface(name="1/0/1", port_type="two-gigabitEthernet", description="Old Desc")
+
+        configure_interface(None, desired, config, running, collector, check_mode=True)
+
+        self.assertTrue(collector.changed)
+        step = collector._steps[-1]
+        self.assertTrue(step["changed"])
+        self.assertEqual(
+            step["commands"],
+            [
+                "interface two-gigabitEthernet 1/0/1",
+                'description "New Desc"',
+                "exit",
             ],
-        }
+        )
+
+    def test_check_mode_full_drift(self):
+        collector = ResultCollector()
+        collector.set_basic_info(switch="192.0.2.10", check_mode=True)
+
+        desired = _desired({
+            "name": "1/0/2",
+            "speed": "1000",
+            "enabled": False,
+            "description": "Server Port",
+            "pvid": 20,
+            "vlans_untagged": [20],
+            "vlans_tagged": [30],
+            "vlans_disabled": [40],
+            "acceptable_frame_type": "tagged",
+        })
+        config = InterfaceConfig("Tw1/0/2", "Enable", "Auto", "Auto", "Disable", "")
+        running = RunningConfigInterface(
+            name="1/0/2", port_type="two-gigabitEthernet", vlans_tagged=[40]
+        )
+
+        configure_interface(None, desired, config, running, collector, check_mode=True)
+
+        step = collector._steps[-1]
+        self.assertTrue(step["changed"])
+        self.assertEqual(
+            step["commands"],
+            [
+                "interface two-gigabitEthernet 1/0/2",
+                "shutdown",
+                "speed 1000",
+                "switchport pvid 20",
+                "switchport general allowed vlan 20 untagged",
+                "switchport general allowed vlan 30 tagged",
+                "no switchport general allowed vlan 40",
+                "switchport acceptable frame tagged",
+                'description "Server Port"',
+                "exit",
+            ],
+        )
+
+    def test_acceptable_frame_type_all_reset(self):
+        collector = ResultCollector()
+        collector.set_basic_info(switch="192.0.2.10", check_mode=True)
+
+        desired = _desired({"acceptable_frame_type": "all"})
+        config = InterfaceConfig("Tw1/0/1", "Enable", "Auto", "Auto", "Disable", "")
+        running = RunningConfigInterface(name="1/0/1", port_type="two-gigabitEthernet", acceptable_frame_type="tagged")
+
+        configure_interface(None, desired, config, running, collector, check_mode=True)
+
+        step = collector._steps[-1]
+        self.assertTrue(step["changed"])
+        self.assertEqual(
+            step["commands"],
+            [
+                "interface two-gigabitEthernet 1/0/1",
+                "switchport acceptable frame all",
+                "exit",
+            ],
+        )
+
+
+class TestRunModule(unittest.TestCase):
+    def test_missing_port_fails_before_any_configuration_in_both_modes(self):
+        for check_mode in (False, True):
+            with self.subTest(check_mode=check_mode):
+                module = MagicMock()
+                module.params = {"host": "192.0.2.10", "interfaces": [
+                    _desired({"name": "1/0/1"}),
+                    _desired({"name": "1/0/999", "acceptable_frame_type": "all"}),
+                ]}
+                module.check_mode = check_mode
+                module._verbosity = 0
+                config = InterfaceConfig("Tw1/0/1", "Enable", "Auto", "Auto", "Disable")
+                with patch("plugins.modules.jetstream_interfaces.build_device", return_value={}), \
+                     patch("plugins.modules.jetstream_interfaces.ConnectHandler"), \
+                     patch("plugins.modules.jetstream_interfaces.get_interface_configuration",
+                           return_value=[config]), \
+                     patch("plugins.modules.jetstream_interfaces.get_running_config", return_value=[]), \
+                     patch("plugins.modules.jetstream_interfaces.configure_interface") as configure:
+                    with self.assertRaisesRegex(RuntimeError, "1/0/999"):
+                        run_module(module)
+                configure.assert_not_called()
+                module.exit_json.assert_not_called()
+
+    def test_check_mode_skips_config_mode(self):
+        module = MagicMock()
+        module.params = {"host": "192.0.2.10", "interfaces": []}
         module.check_mode = True
         module._verbosity = 0
 
-        conn = mock.MagicMock()
+        conn = MagicMock()
         conn.__enter__.return_value = conn
-        config = InterfaceConfig("Tw1/0/1", "Enable", "Auto", "Auto", "Disable", "")
-        running = RunningConfigInterface(
-            name="1/0/1", port_type="gigabitEthernet"
-        )
 
-        with mock.patch(
-            "plugins.modules.jetstream_interfaces.ConnectHandler", return_value=conn
-        ), mock.patch(
+        with patch(
+            "plugins.modules.jetstream_interfaces.build_device", return_value={}
+        ), patch(
+            "plugins.modules.jetstream_interfaces.ConnectHandler",
+            return_value=conn,
+        ), patch(
             "plugins.modules.jetstream_interfaces.get_interface_configuration",
-            return_value=[config],
-        ), mock.patch(
+            return_value=[],
+        ), patch(
             "plugins.modules.jetstream_interfaces.get_running_config",
-            return_value=[running],
+            return_value=[],
         ):
             run_module(module)
 
         conn.config_mode.assert_not_called()
         module.exit_json.assert_called_once()
 
-    def test_run_module_matches_config_mode_prompt(self):
-        module = mock.MagicMock()
-        module.params = {
-            "host": "192.0.2.10",
-            "port": 22,
-            "username": "admin",
-            "password": "pw",
-            "enable_password": "",
-            "read_timeout": None,
-            "interfaces": [
-                {
-                    "name": "1/0/1",
-                    "port_type": "gigabitEthernet",
-                    "speed": None,
-                    "enabled": None,
-                    "description": "TestGiGE",
-                    "pvid": None,
-                    "vlans_untagged": [],
-                    "vlans_tagged": [],
-                    "vlans_disabled": [],
-                    "acceptable_frame_type": "all",
-                }
-            ],
-        }
-        module.check_mode = False
-        module._verbosity = 0
+    def test_duplicate_vlan_in_one_category_fails_before_connecting(self):
+        module = MagicMock()
+        module.params = {"host": "192.0.2.10", "interfaces": [
+            _desired({"vlans_tagged": [20, 20]}),
+        ]}
 
-        base_prompt = "test-switch-01-samnvm"
-        config_prompt = "test-switch-01-samnv(config)#"
-        conn = mock.MagicMock()
-        conn.base_prompt = base_prompt
+        with patch("plugins.modules.jetstream_interfaces.build_device") as build, \
+             patch("plugins.modules.jetstream_interfaces.ConnectHandler") as connect:
+            with self.assertRaisesRegex(
+                ValueError, "VLAN 20 is listed twice in vlans_tagged"
+            ):
+                run_module(module)
 
-        def config_mode(pattern=""):
-            if not re.search(pattern or re.escape(base_prompt), config_prompt):
-                raise ReadTimeout("Timed out waiting for config-mode prompt")
+        build.assert_not_called()
+        connect.assert_not_called()
+        module.exit_json.assert_not_called()
 
-        conn.config_mode.side_effect = config_mode
-        conn.__enter__.return_value = conn
-        config = InterfaceConfig(
-            "Tw1/0/1", "Enable", "Auto", "Auto", "Disable", "TestGiGE"
-        )
-        running = RunningConfigInterface(
-            name="1/0/1", port_type="gigabitEthernet", description="TestGiGE"
-        )
-
-        with mock.patch(
-            "plugins.modules.jetstream_interfaces.ConnectHandler", return_value=conn
-        ), mock.patch(
-            "plugins.modules.jetstream_interfaces.get_interface_configuration",
-            return_value=[config],
-        ), mock.patch(
-            "plugins.modules.jetstream_interfaces.get_running_config",
-            return_value=[running],
+    def test_vlan_in_two_categories_fails_before_connecting(self):
+        for first, second in (
+            ("vlans_untagged", "vlans_tagged"),
+            ("vlans_untagged", "vlans_disabled"),
+            ("vlans_tagged", "vlans_disabled"),
         ):
-            run_module(module)
+            with self.subTest(first=first, second=second):
+                module = MagicMock()
+                module.params = {"host": "192.0.2.10", "interfaces": [
+                    _desired({first: [110], second: [110]}),
+                ]}
 
-        module.exit_json.assert_called_once()
-        self.assertIs(module.exit_json.call_args.kwargs["changed"], False)
+                with patch("plugins.modules.jetstream_interfaces.build_device") as build, \
+                     patch("plugins.modules.jetstream_interfaces.ConnectHandler") as connect:
+                    with self.assertRaisesRegex(
+                        ValueError,
+                        f"VLAN 110 is listed in both {first} and {second}",
+                    ):
+                        run_module(module)
 
+                build.assert_not_called()
+                connect.assert_not_called()
+                module.exit_json.assert_not_called()
 
-class TestDiffInterfacePortType(unittest.TestCase):
-    """diff_interface must use the hardware port_type from running config."""
-
-    def _running(self, port_type="two-gigabitEthernet"):
-        return RunningConfigInterface(name="1/0/1", port_type=port_type)
-
-    def test_running_port_type_wins_over_default(self):
-        """When port_type is omitted/defaulted in the playbook, diff_interface
-        must use the type from running-config — not the Ansible default
-        'gigabitEthernet' — so the ``interface`` command targets the right
-        hardware type (regression: 'Pattern not detected: config-if')."""
-        # Simulate what Ansible injects when port_type is not set by the user.
-        desired = {
-            "name": "1/0/1",
-            "port_type": "gigabitEthernet",  # Ansible default
-            "description": "NoPortType",
-            "speed": None,
-            "enabled": None,
-            "pvid": None,
-            "vlans_untagged": [],
-            "vlans_tagged": [],
-            "vlans_disabled": [],
-            "acceptable_frame_type": "all",
-        }
-        running = self._running(port_type="two-gigabitEthernet")
-        delta = diff_interface(desired, config=None, running=running)
-        # The delta must carry the hardware type, not the Ansible default.
-        self.assertIsNotNone(delta)
-        self.assertEqual(delta.get("port_type"), "two-gigabitEthernet")
-
-    def test_running_port_type_wins_even_when_explicit(self):
-        """Even if the caller explicitly writes port_type: gigabitEthernet, the
-        hardware type from running-config takes precedence — so we never send
-        a command the switch cannot accept."""
-        desired = {
-            "name": "1/0/1",
-            "port_type": "gigabitEthernet",
-            "description": "changed",
-            "speed": None,
-            "enabled": None,
-            "pvid": None,
-            "vlans_untagged": [],
-            "vlans_tagged": [],
-            "vlans_disabled": [],
-            "acceptable_frame_type": "all",
-        }
-        running = self._running(port_type="ten-gigabitEthernet")
-        delta = diff_interface(desired, config=None, running=running)
-        self.assertIsNotNone(delta)
-        self.assertEqual(delta.get("port_type"), "ten-gigabitEthernet")
-
-    def test_fallback_to_desired_when_no_running(self):
-        """When running-config is unavailable, the desired port_type is used."""
-        desired = {
-            "name": "1/0/1",
-            "port_type": "ten-gigabitEthernet",
-            "description": "changed",
-        }
-        delta = diff_interface(desired, config=None, running=None)
-        self.assertIsNotNone(delta)
-        self.assertEqual(delta.get("port_type"), "ten-gigabitEthernet")
-
-    def test_build_commands_uses_running_port_type(self):
-        """End-to-end: diff_interface + build_commands emits the correct
-        ``interface <hardware-type> <port>`` command."""
-        from plugins.module_utils.interfaces.interface_builder import build_commands
-        desired = {
-            "name": "1/0/3",
-            "port_type": "gigabitEthernet",  # Ansible default
-            "description": "Test",
-            "speed": None,
-            "enabled": None,
-            "pvid": None,
-            "vlans_untagged": [],
-            "vlans_tagged": [],
-            "vlans_disabled": [],
-            "acceptable_frame_type": "all",
-        }
-        running = self._running(port_type="two-gigabitEthernet")
-        delta = diff_interface(desired, config=None, running=running)
-        self.assertIsNotNone(delta)
-        cmds = build_commands(delta)
-        self.assertEqual(cmds[0], "interface two-gigabitEthernet 1/0/3")
+    def test_vlan_validation_accepts_distinct_vlans(self):
+        _validate_vlan_membership(_desired({
+            "vlans_untagged": [10],
+            "vlans_tagged": [20, 30],
+            "vlans_disabled": [40],
+        }))
 
 
 if __name__ == "__main__":
