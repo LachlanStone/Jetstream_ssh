@@ -44,6 +44,35 @@ an explicit desired value: `None` for scalars and `[]` for VLAN lists mean
 
 ---
 
+## Module flow — `run_module()`
+
+`main()` only builds the `AnsibleModule`, calls `run_module()`, and turns any
+exception into `fail_json(check_mode=module.check_mode)`. Everything else lives
+in `run_module()`:
+
+1. **Validate first.** `_validate_vlan_membership()` runs for every entry
+   before `build_device()` and `ConnectHandler()`, so a bad playbook fails
+   without touching the switch.
+2. **Build the device dict** with `build_device(module)` and open
+   `with ConnectHandler(**device)`. Call `net_connect.enable()`.
+3. **Enter config mode only on a real run** (`if not module.check_mode:`, then
+   `net_connect.config_mode()`). Check mode never enters or leaves a config
+   context.
+4. **Read the current state**: `get_interface_configuration()` and
+   `get_running_config()`. In check mode these reads are the only commands
+   sent.
+5. **Reject unknown ports** by comparing `_port_id(iface["name"])` against the
+   ports from `show interface configuration`. This runs for all entries before
+   any command is sent.
+6. **Apply per interface** with `configure_interface()`, which calls
+   `diff_interface()` then `build_commands()` and sends each command. Last is
+   `collector.return_info()` → `module.exit_json(**result)`.
+
+A failure in a later interface leaves earlier commands already applied; there
+is no rollback.
+
+---
+
 ## Repository layout (relevant paths)
 
 ```
@@ -293,6 +322,14 @@ Wraps `net_connect.send_command()` with:
 
 `configure_interface()` uses `retries=1, mode_aware=True`.
 
+The one exception is `exit`: JetStream does not reprint the prompt after it, so
+`configure_interface()` sends that command with `send_command_timing()` instead.
+After each `interface ...` command it calls `require_config_mode(net_connect,
+"interface", ...)`; if the CLI did not enter interface mode the task fails
+rather than sending the rest of the block at global config. Output matching
+`_CLI_ERROR` (`error`, `invalid input`, `incomplete command`) raises a runtime
+error naming the interface and the failed command.
+
 You do not call this from the builder. `configure_interface()` in the module
 calls it once per command returned by `build_commands()`.
 
@@ -312,6 +349,29 @@ steps include command previews and device output. The top-level `commands_sent`
 field appears only at verbosity 4 or higher and contains commands actually sent.
 Check mode records planned commands in `steps` but not in `commands_sent`.
 
+---
+
+## Return values — `return_info()`
+
+`return_info()` always returns `msg`, `switch`, `current_state`, `changed`,
+`check_mode`, `cmd` and `steps`. `current_state` is the name of the last step
+(`configure_interface:<name>`); `cmd` is the last command actually sent and is
+empty in check mode because `add_step()` appends to `commands_sent` only when
+`check_mode` is false.
+
+Verbosity gates the payload, so do not promise fields that need `-v` in the
+module docs as if they were always present:
+
+| Field | Verbosity |
+|---|---|
+| `steps` with `step`, `name`, `changed`, `msg`, `settings` | always |
+| `steps` with `command`, `commands`, `stdout` | `-vvv` and up |
+| `commands_sent` | `-vvvv` and up |
+
+`settings` is the requested state for the interface, not what was read from
+the switch. `diff_interface()` returns `None` when nothing differs; that is
+recorded as a step with `changed: False`, empty `commands` and
+`Interface <name>: already in desired state, no changes needed.`
 
 ---
 
