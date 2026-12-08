@@ -7,8 +7,7 @@ Ansible modules that configure TP-Link JetStream switches over SSH (Netmiko, `de
 | Module | Purpose |
 |---|---|
 | `jetstream_acls` | Manage ACLs and rules |
-| `jetstream_interfaces` | Configure interface ports |
-| `jetstream_interfaces_v2` | Idempotent interface configuration (speed, state, description, PVID, tagged/untagged/disabled VLANs); rejects duplicate VLAN IDs per interface |
+| `jetstream_interfaces` | Idempotent interface configuration (speed, state, description, PVID, tagged/untagged/disabled VLANs); rejects duplicate VLAN IDs per interface |
 | `jetstream_vlans` | Configure VLANs and SVIs |
 | `jetstream_system` | Hostname, location, contact, DNS |
 | `jetstream_user` | Manage local switch user accounts |

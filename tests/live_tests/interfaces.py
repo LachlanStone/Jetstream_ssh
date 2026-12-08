@@ -1,3 +1,18 @@
+"""Live test for jetstream_interfaces (idempotent interface configuration).
+
+Reads the current state first and only sends the commands for settings that
+differ.
+
+Usage::
+
+    python tests/live_tests/interfaces.py --host <switch> --username admin \
+        --password <pw> --enable-password <pw>
+
+The default run applies the config once, then runs it again to prove
+idempotency: the second run must report ``changed=false`` and send no commands.
+Pass ``--check`` to run a single check-mode pass instead (report only).
+"""
+
 import argparse
 import json
 import logging
@@ -9,6 +24,7 @@ import _bootstrap  # noqa: F401  puts repo root on sys.path
 from plugins.modules.jetstream_interfaces import (
     run_module as _ansible_run_module,
 )
+from fake_module import FakeModule
 
 
 def build_parser():
@@ -18,16 +34,11 @@ def build_parser():
     parser.add_argument("--password", default=os.environ.get("JETSTREAM_PASSWORD", "password"), help="SSH password")
     parser.add_argument("--enable-password", default=os.environ.get("JETSTREAM_ENABLE_PASSWORD", "password"), help="Enable password")
     parser.add_argument("-v", "--verbose", action="store_true", help="Enable verbose logging to the terminal")
-    parser.add_argument("--check", action="store_true", help="Run in check mode (report only, no changes sent)")
+    parser.add_argument("--check", action="store_true", help="Run in check mode (report only; no idempotency check)")
     return parser
 
-# True: report commands only, nothing is sent. False: push config to the real switch.
-CHECK_MODE = False
 
 PORTS = ["1/0/9", "1/0/10", "1/0/11"]
-
-
-from fake_module import FakeModule
 
 
 def run_module_with_params(params, check_mode=False):
@@ -54,6 +65,7 @@ if args.verbose:
     netmiko_logger.setLevel(logging.DEBUG)
     netmiko_logger.propagate = True
 
+
 params = {
     "host": args.host,
     "port": 22,
@@ -72,22 +84,44 @@ params = {
 }
 
 
-def check_results(results):
-    """Assert the result matches the expected per-interface behavior."""
+def _assert_apply_commands(results):
+    """Sanity-check that any applied step contains the expected VLAN commands."""
     steps = results.get("steps", [])
     assert len(steps) == len(PORTS), f"expected {len(PORTS)} steps, got {len(steps)}"
     for port, step in zip(PORTS, steps):
         assert step["name"] == f"configure_interface:{port}", step["name"]
         cmds = step.get("commands") or []
-        assert "switchport general allowed vlan 20 tagged" in cmds, cmds
-        assert "no switchport general allowed vlan 10" in cmds, cmds
-        assert step["changed"] is (not args.check), f"{port}: changed={step['changed']}"
+        if step.get("changed"):
+            assert "switchport general allowed vlan 20 tagged" in cmds, cmds
+            assert "no switchport general allowed vlan 10" in cmds, cmds
+
+
+def _assert_idempotent(results):
+    """Assert a second run reports no changes and sends no commands."""
+    assert results.get("changed") is False, f"idempotency run changed={results.get('changed')}"
+    steps = results.get("steps", [])
+    assert len(steps) == len(PORTS), f"expected {len(PORTS)} steps, got {len(steps)}"
+    for port, step in zip(PORTS, steps):
+        assert step["changed"] is False, f"{port}: changed={step['changed']}"
+        assert (step.get("commands") or []) == [], f"{port}: commands={step.get('commands')}"
 
 
 try:
-    results = run_module_with_params(params, args.check)
-    print(json.dumps(results, indent=2))
-    check_results(results)
+    if args.check:
+        results = run_module_with_params(params, check_mode=True)
+        print(json.dumps(results, indent=2))
+        print("Check mode: diff reported above; nothing was sent, so idempotency is not checked.")
+    else:
+        first = run_module_with_params(params, check_mode=False)
+        print("--- apply run ---")
+        print(json.dumps(first, indent=2))
+        _assert_apply_commands(first)
+
+        second = run_module_with_params(params, check_mode=False)
+        print("--- idempotency run ---")
+        print(json.dumps(second, indent=2))
+        _assert_idempotent(second)
+        print("OK: second run made no changes (idempotent).")
 except (RuntimeError, AssertionError) as e:
     print(json.dumps({"failed": True, "msg": str(e)}, indent=2))
     sys.exit(1)

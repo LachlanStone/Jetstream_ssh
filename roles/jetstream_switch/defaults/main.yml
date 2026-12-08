@@ -74,7 +74,7 @@ jetstream_vlans:
     subnet_mask: 255.255.255.0
 
 # ------------------------------------------------------------------
-# Interfaces (jetstream_interfaces_v2) — all ports on the switch.
+# Interfaces (jetstream_interfaces) — all ports on the switch.
 # Every entry declares the full desired state: speed, admin state,
 # description, PVID, tagged/untagged/disabled VLANs and acceptable
 # frame type. Tw ports are two-gigabitEthernet (1/0/1-24), Te ports

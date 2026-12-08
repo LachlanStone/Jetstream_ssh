@@ -1,6 +1,6 @@
 namespace: lachlanstone
 name: jetstream
-version: 1.2.2
+version: 1.2.3
 readme: README.md
 authors:
   - "LachlanStone"
@@ -24,6 +24,7 @@ build_ignore:
   - "*.log"
   - __pycache__
   - scripts
+  - archive
   - ansible_collections
   - AI
   - .ansible
@@ -31,5 +32,4 @@ build_ignore:
   - "*.pytest_cache"
   - user-design.md
   - .pre-commit-config.yaml
-  - plugins/modules/jetstream_interfaces_dev.py
   - "**/.kiro"

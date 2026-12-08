@@ -1,11 +1,13 @@
-# Adding Components to `jetstream_interfaces_v2`
+# Adding Components to `jetstream_interfaces`
 
 This document is written for a future AI agent or developer picking up this module cold.
 Read it fully before touching any file.
 
-`jetstream_interfaces_v2` is the current interface module. The original
-`jetstream_interfaces` is kept for backwards compatibility and now shares the
-same diff/apply path; new fields go into `_v2` only.
+`jetstream_interfaces` is the only active interface module. The former legacy
+module, the dev copy and their dedicated tests are archived under
+`archive/legacy_modules/`; they are excluded from the Galaxy build and are not
+run by the unit suite. The former `_v2` module was renamed to
+`jetstream_interfaces` and the old name was removed — there is no alias.
 
 ---
 
@@ -32,7 +34,7 @@ an explicit desired value: `None` for scalars and `[]` for VLAN lists mean
   every physical interface unless a line marks it tagged or disabled, because
   the switch omits the untagged line for the default state.
 - **VLAN uniqueness** is validated per interface: `_validate_vlan_membership()`
-  in `jetstream_interfaces_v2.py` rejects an ID repeated in one list or present
+  in `jetstream_interfaces.py` rejects an ID repeated in one list or present
   in two of the three VLAN lists. It runs at the top of `run_module()`, before
   `build_device()` and `ConnectHandler()`, and raises `ValueError` which
   `main()` turns into `fail_json`. Example: `vlans_untagged: [110]` plus
@@ -47,8 +49,7 @@ an explicit desired value: `None` for scalars and `[]` for VLAN lists mean
 ```
 plugins/
   modules/
-    jetstream_interfaces_v2.py         # Ansible module entry point (idempotent)
-    jetstream_interfaces.py            # legacy, frozen
+    jetstream_interfaces.py            # Ansible module entry point (idempotent)
   module_utils/
     interfaces/
       __init__.py                        # empty, marks package
@@ -63,7 +64,7 @@ plugins/
 Every new interface parameter touches exactly **three files**:
 1. `interface_builder.py` — what CLI commands to emit
 2. `interface_classes.py` — the model field plus `diff_interface` comparison
-3. `jetstream_interfaces_v2.py` — what YAML the user is allowed to write
+3. `jetstream_interfaces.py` — what YAML the user is allowed to write
 
 Nothing else. `configure_interface()` in the module calls `diff_interface()` and
 `build_commands()` and iterates the result — you do not touch that function for a new field.
@@ -94,7 +95,7 @@ expects them, bracketed by `interface <port-type> X/Y/Z` at the top and
 - No Ansible imports. No Netmiko imports. The function must be importable and
   testable with plain Python.
 
-### `jetstream_interfaces_v2.py` — `main()` → `argument_spec`
+### `jetstream_interfaces.py` — `main()` → `argument_spec`
 
 The `interfaces` list element lives under `argument_spec["interfaces"]["options"]`.
 Add your new field there as a sibling of the existing keys.
@@ -159,7 +160,7 @@ if storm_control is not None:
         changed = True
 ```
 
-### Step 3 — add to `argument_spec` in `jetstream_interfaces_v2.py`
+### Step 3 — add to `argument_spec` in `jetstream_interfaces.py`
 
 Inside `argument_spec["interfaces"]["options"]`, after `acceptable_frame_type`:
 
@@ -203,7 +204,7 @@ Also run the same with `storm_control=None` and confirm the line is absent.
 ### Step 5 — verify the module parses cleanly
 
 ```bash
-python3 -c "import ast, pathlib; ast.parse(pathlib.Path('plugins/modules/jetstream_interfaces_v2.py').read_text()); print('OK')"
+python3 -c "import ast, pathlib; ast.parse(pathlib.Path('plugins/modules/jetstream_interfaces.py').read_text()); print('OK')"
 ```
 
 ---
