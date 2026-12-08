@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased
+The version below is kept in sync with [`galaxy.yml`](galaxy.yml).
 
+## 1.3.0
+
+- Add `docs/usage/jetstream_interfaces.md` covering interface options, VLAN membership rules, `port_type` vs `speed`, check mode, return values and errors.
+- Extend `docs/development/adding_interface_components.md` with the `run_module()` flow, `return_info()` return values and verbosity gating, and the `exit`/`require_config_mode`/CLI-error handling in `configure_interface()`.
 - **Breaking:** promote `jetstream_interfaces_v2` to the primary `jetstream_interfaces` module and remove the `_v2` name. The former legacy module, `jetstream_interfaces_dev.py` and their dedicated unit/live tests are archived under `archive/legacy_modules/` and excluded from the Galaxy build. Playbooks calling `lachlanstone.jetstream.jetstream_interfaces_v2` must switch to `lachlanstone.jetstream.jetstream_interfaces`.
 - Fix `jetstream_interfaces` to reject a VLAN ID listed twice in one interface, either within a single VLAN list or across `vlans_untagged`, `vlans_tagged` and `vlans_disabled`. Validation runs before the device connection and fails the task with a message naming both categories.
 - Fix `jetstream_interfaces` idempotency around the switch's implicit VLAN 1 state: a port with no `switchport general allowed vlan 1 untagged` line is parsed as having VLAN 1 untagged, a port with no running-config block is treated as default PVID 1, and `vlans_disabled` only emits a command for IDs currently allowed on the port. This stops `switchport pvid 1`, VLAN 1 membership and redundant `no switchport general allowed vlan` commands being resent on every run.
