@@ -6,4 +6,4 @@
   tasks:
     - name: Configure the switch (system, users, VLANs, interfaces, ACLs, commands, save)
       ansible.builtin.include_role:
-        name: lachlanstone.jetstream.jetstream_switch
+        name: jetstream_switch

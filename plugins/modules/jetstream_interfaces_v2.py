@@ -99,6 +99,7 @@ options:
 notes:
   - Supports check mode.
   - An omitted PVID in a physical interface's running-config block is treated as the default VLAN 1.
+  - Fails if a VLAN ID is listed more than once in an interface, either within one VLAN list or across vlans_untagged, vlans_tagged and vlans_disabled.
   - Fails if a requested port is absent from the interface configuration or the switch rejects a command.
 """
 
@@ -198,6 +199,33 @@ if logging_enabled and not logger.handlers:
 # ---------------------------------------------------------------------------
 # Core logic
 # ---------------------------------------------------------------------------
+
+_VLAN_CATEGORIES = ("vlans_untagged", "vlans_tagged", "vlans_disabled")
+
+
+def _validate_vlan_membership(iface):
+    """Reject a VLAN ID listed twice in or across VLAN membership categories.
+
+    Adding a VLAN as both tagged and untagged (or adding then disabling it)
+    produces contradictory commands whose result depends on command order.
+    Fail before connecting to the switch instead of silently picking a winner.
+    """
+    seen = {}
+    for key in _VLAN_CATEGORIES:
+        for vlan in iface.get(key) or []:
+            if vlan in seen:
+                if seen[vlan] == key:
+                    raise ValueError(
+                        f"Interface {iface['name']}: VLAN {vlan} is listed twice "
+                        f"in {key}."
+                    )
+                raise ValueError(
+                    f"Interface {iface['name']}: VLAN {vlan} is listed in both "
+                    f"{seen[vlan]} and {key}. A VLAN may belong to only one VLAN "
+                    "category per interface."
+                )
+            seen[vlan] = key
+
 
 # Entering `interface ...` changes the prompt from (config)# to (config-if)#; match both.
 _CONFIG_PROMPT = CONFIG_PROMPT
@@ -300,6 +328,10 @@ def configure_interface(net_connect, iface, config, running, collector, check_mo
 
 def run_module(module):
     """Open SSH connection, read current state, and apply only the deltas."""
+    interfaces = module.params.get("interfaces") or []
+    for iface in interfaces:
+        _validate_vlan_membership(iface)
+
     device = build_device(module)
 
     collector = ResultCollector()
@@ -308,8 +340,6 @@ def run_module(module):
         check_mode=module.check_mode,
         verbosity=module._verbosity,
     )
-
-    interfaces = module.params.get("interfaces") or []
 
     with ConnectHandler(**device) as net_connect:
         net_connect.enable()

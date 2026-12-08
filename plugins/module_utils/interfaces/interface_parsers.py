@@ -187,6 +187,19 @@ def _apply_subcommand(iface: "RunningConfigInterface", line: str) -> None:
     # ``spanning-tree`` and anything else is not part of the stored state.
 
 
+def _apply_implicit_vlan1(iface: "RunningConfigInterface") -> None:
+    """Record the switch's implicit untagged VLAN 1 state.
+
+    VLAN 1 is untagged unless running-config marks it tagged or disabled.  The
+    switch omits the untagged line for the default state, so a bare interface
+    block still carries VLAN 1 untagged.
+    """
+    if 1 in iface.vlans_tagged or 1 in iface.vlans_disabled:
+        iface.vlans_untagged = [v for v in iface.vlans_untagged if v != 1]
+    elif 1 not in iface.vlans_untagged:
+        iface.vlans_untagged.append(1)
+
+
 def parse_running_config(output: str) -> list:
     """Parse ``show running-config`` output into :class:`RunningConfigInterface` objects.
 
@@ -242,6 +255,9 @@ def parse_running_config(output: str) -> list:
         # Only indented lines belong to the current interface block.
         if current is not None and line[:1] in (" ", "\t"):
             _apply_subcommand(current, stripped)
+
+    for iface in interfaces:
+        _apply_implicit_vlan1(iface)
 
     logger.info("Parsed %d physical interface(s) from 'show running-config'.", len(interfaces))
     return interfaces

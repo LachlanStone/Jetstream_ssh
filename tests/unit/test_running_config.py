@@ -279,13 +279,13 @@ class TestParseRunningConfigFull(unittest.TestCase):
     def test_configured_port_1_0_2(self):
         iface = self.interfaces[1]
         self.assertEqual(iface.vlans_tagged, [10])
-        self.assertEqual(iface.vlans_untagged, [])
+        self.assertEqual(iface.vlans_untagged, [1])
         self.assertEqual(iface.acceptable_frame_type, "all")
 
     def test_bare_port_defaults(self):
         iface = self.interfaces[2]  # two-gigabitEthernet 1/0/3
         self.assertEqual(iface.name, "1/0/3")
-        self.assertEqual(iface.vlans_untagged, [])
+        self.assertEqual(iface.vlans_untagged, [1])
         self.assertEqual(iface.vlans_tagged, [])
         self.assertEqual(iface.vlans_disabled, [])
         self.assertEqual(iface.acceptable_frame_type, "all")
@@ -345,7 +345,21 @@ class TestParseRunningConfigDetails(unittest.TestCase):
 
     def test_vlan_comma_list_untagged(self):
         iface = self._parse_one("  switchport general allowed vlan 10,11,12 untagged\n")
-        self.assertEqual(iface.vlans_untagged, [10, 11, 12])
+        self.assertEqual(iface.vlans_untagged, [10, 11, 12, 1])
+
+    def test_vlan1_is_implicitly_untagged(self):
+        iface = self._parse_one("  spanning-tree\n")
+        self.assertEqual(iface.vlans_untagged, [1])
+
+    def test_vlan1_tagged_removes_implicit_untagged_state(self):
+        iface = self._parse_one("  switchport general allowed vlan 1,10 tagged\n")
+        self.assertEqual(iface.vlans_tagged, [1, 10])
+        self.assertNotIn(1, iface.vlans_untagged)
+
+    def test_vlan1_disabled_removes_implicit_untagged_state(self):
+        iface = self._parse_one("  no switchport general allowed vlan 1\n")
+        self.assertEqual(iface.vlans_disabled, [1])
+        self.assertNotIn(1, iface.vlans_untagged)
 
     def test_disabled_vlan_range(self):
         iface = self._parse_one("  no switchport general allowed vlan 2-4\n")
