@@ -326,7 +326,11 @@ def diff_interface(desired: dict, config=None, running=None):
         desired_vlans = desired.get(key) or []
         if not desired_vlans:
             continue
-        current_vlans = getattr(running, key, []) if running is not None else []
+        if running is not None:
+            current_vlans = getattr(running, key, [])
+        else:
+            # No interface block means the switch defaults to VLAN 1 untagged.
+            current_vlans = [1] if key == "vlans_untagged" else []
         if not set(desired_vlans).issubset(set(current_vlans)):
             delta[key] = list(desired_vlans)
             changed = True

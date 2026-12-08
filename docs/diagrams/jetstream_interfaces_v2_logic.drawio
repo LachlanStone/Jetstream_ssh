@@ -1,0 +1,361 @@
+<mxfile host="app.diagrams.net" version="24.7.17">
+  <diagram id="page-flow" name="1 - Module flow">
+    <mxGraphModel dx="1422" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1750" pageHeight="1750" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="a1" value="&lt;b&gt;main()&lt;/b&gt;&lt;br&gt;AnsibleModule(argument_spec=..., supports_check_mode=True)&lt;br&gt;vlans_untagged / vlans_tagged / vlans_disabled: list[int], default=[]&lt;br&gt;pvid / speed / enabled / description / acceptable_frame_type: default None" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="400" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="a2" value="try: run_module(module)&lt;br&gt;except Exception as e:&lt;br&gt;  module.fail_json(msg=str(e), exception=traceback, check_mode=module.check_mode)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="160" width="400" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="a3" value="&lt;b&gt;build_device(module)&lt;/b&gt;  (module_utils/device.py)&lt;br&gt;device_type=tplink_jetstream, host, port, username,&lt;br&gt;password, secret, read_timeout_override" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="280" width="400" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="a4" value="collector = ResultCollector()&lt;br&gt;set_basic_info(switch=host, check_mode, verbosity)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="400" width="400" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="a5" value="interfaces = module.params['interfaces'] or []" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=middle;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="500" width="400" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="a6" value="with ConnectHandler(**device) as net_connect:&lt;br&gt;  net_connect.enable()" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="590" width="400" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="a7" value="module.check_mode?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="80" y="690" width="320" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="a8" value="net_connect.config_mode()&lt;br&gt;&lt;i&gt;(check mode never enters config mode)&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="540" y="702" width="300" height="76" as="geometry" />
+        </mxCell>
+        <mxCell id="a9" value="&lt;b&gt;configs = get_interface_configuration(net_connect)&lt;/b&gt;&lt;br&gt;'show interface configuration'  -&amp;gt; list[InterfaceConfig]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="840" width="400" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="a10" value="&lt;b&gt;running_interfaces = get_running_config(net_connect)&lt;/b&gt;&lt;br&gt;'show running-config'  -&amp;gt; list[RunningConfigInterface]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="960" width="400" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="a11" value="config_by_port = {_port_id(cfg.port): cfg for cfg in configs}&lt;br&gt;running_by_port = {rif.name: rif for rif in running_interfaces}" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1080" width="400" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="a12" value="every requested&lt;br&gt;_port_id(iface['name'])&lt;br&gt;in config_by_port?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="80" y="1180" width="320" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="a13" value="raise RuntimeError(&lt;br&gt;'Interface X: not found in switch interface configuration.')&lt;br&gt;-&amp;gt; fail_json" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="540" y="1202" width="300" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="a14" value="for iface in interfaces:&lt;br&gt;&lt;b&gt;configure_interface(&lt;/b&gt;net_connect, iface,&lt;br&gt;config_by_port.get(port_id), running_by_port.get(port_id),&lt;br&gt;collector, module.check_mode&lt;b&gt;)&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1360" width="400" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="a15" value="result = collector.return_info()&lt;br&gt;module.exit_json(**result)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1480" width="400" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="ea1" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="a1" target="a2" />
+        <mxCell id="ea2" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="a2" target="a3" />
+        <mxCell id="ea3" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="a3" target="a4" />
+        <mxCell id="ea4" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="a4" target="a5" />
+        <mxCell id="ea5" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="a5" target="a6" />
+        <mxCell id="ea6" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="a6" target="a7" />
+        <mxCell id="ea7" value="no - real run" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="a7" target="a8" />
+        <mxCell id="ea8" value="yes - check mode" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" edge="1" parent="1" source="a7" target="a9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ea9" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="a8" target="a9" />
+        <mxCell id="ea10" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="a9" target="a10" />
+        <mxCell id="ea11" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="a10" target="a11" />
+        <mxCell id="ea12" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="a11" target="a12" />
+        <mxCell id="ea13" value="missing" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;strokeColor=#b85450;" edge="1" parent="1" source="a12" target="a13" />
+        <mxCell id="ea14" value="all present" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="a12" target="a14" />
+        <mxCell id="ea15" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="a14" target="a15" />
+        <mxCell id="n_a9" value="&lt;b&gt;parse_interface_configuration&lt;/b&gt;&lt;br&gt;keep rows whose first token matches ^[A-Za-z]+\\d+/&lt;br&gt;InterfaceConfig.from_parsed_line: needs &amp;gt;= 5 tokens&lt;br&gt;(port, state, speed, duplex, flow_ctrl, rest = description)&lt;br&gt;enabled = state.strip().lower() == 'enable'" style="shape=note;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="900" y="820" width="440" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="n_a10" value="&lt;b&gt;parse_running_config&lt;/b&gt;&lt;br&gt;block starts at 'interface &amp;lt;type&amp;gt; &amp;lt;name&amp;gt;' where type&lt;br&gt;matches ^[a-z-]*ethernet$ (vlan / L3 blocks skipped)&lt;br&gt;&lt;b&gt;each block is seeded pvid=1&lt;/b&gt;&lt;br&gt;indented lines -&amp;gt; _apply_subcommand (pvid, allowed&lt;br&gt;vlan untagged/tagged, 'no ... allowed vlan', acceptable&lt;br&gt;frame, description); 'end' closes the block" style="shape=note;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="900" y="960" width="440" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="n_leg" value="&lt;b&gt;Legend&lt;/b&gt;&lt;br&gt;blue = jetstream_interfaces_v2.py&lt;br&gt;purple = module_utils submodule&lt;br&gt;green = success / exit&lt;br&gt;yellow = decision or note&lt;br&gt;red = failure path (raises -&amp;gt; fail_json)" style="shape=note;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="900" y="1160" width="440" height="130" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <diagram id="page-push" name="2 - configure_interface push">
+    <mxGraphModel dx="1422" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1500" pageHeight="1620" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="b1" value="&lt;b&gt;configure_interface(net_connect, iface, config, running, collector, check_mode)&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=middle;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="440" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="b2" value="settings = {k: v for k, v in iface.items() if k != 'name'}" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=middle;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="110" width="440" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="b3" value="&lt;b&gt;delta = diff_interface(iface, config, running)&lt;/b&gt;&lt;br&gt;&lt;i&gt;(see page 3)&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;align=left;verticalAlign=middle;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="190" width="440" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="b4" value="delta is None?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="80" y="280" width="360" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="b4a" value="add_step(changed=False,&lt;br&gt;msg='Interface X: already in desired state, no changes needed.',&lt;br&gt;commands=[]) -&amp;gt; return" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="580" y="282" width="360" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="b5" value="&lt;b&gt;cmds = build_commands(delta)&lt;/b&gt;  &lt;i&gt;(see page 4)&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;align=left;verticalAlign=middle;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="420" width="440" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="b6" value="check_mode?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="80" y="500" width="360" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="b6a" value="add_step(changed=True,&lt;br&gt;msg='Interface X: would apply N command(s).',&lt;br&gt;commands=cmds) -&amp;gt; return (nothing sent)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="580" y="502" width="360" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="b7" value="&lt;b&gt;ensure_global_config(net_connect)&lt;/b&gt;&lt;br&gt;sends 'exit' once per leftover sub-mode (max 4); raises RuntimeError&lt;br&gt;when the session is not at (config)#" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="640" width="440" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="b8" value="for cmd in cmds:" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=middle;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="750" width="440" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="b9" value="cmd == 'exit' ?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="80" y="820" width="360" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="b9a" value="output = net_connect.send_command_timing(cmd)&lt;br&gt;&lt;i&gt;JetStream does not reprint the prompt after 'exit',&lt;br&gt;so do not wait for one&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="580" y="822" width="360" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="b10" value="output = &lt;b&gt;send_command&lt;/b&gt;(net_connect, cmd,&lt;br&gt;expect_string=_CONFIG_PROMPT, retries=1, mode_aware=True)&lt;br&gt;&lt;i&gt;mode_aware: on ReadTimeout, re-send only if the prompt did not change&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="960" width="440" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="b11" value="stdout_parts.append('# cmd / output'); logger.info(...)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=middle;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1070" width="440" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="b12" value="_CLI_ERROR.search(output) ?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="80" y="1150" width="360" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="b12a" value="&lt;b&gt;raise RuntimeError&lt;/b&gt;('Interface X: command Y failed: output')&lt;br&gt;&lt;i&gt;aborts the whole module -&amp;gt; fail_json&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="580" y="1152" width="360" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="b13" value="cmd.startswith('interface ') ?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="80" y="1290" width="360" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="b13a" value="&lt;b&gt;require_config_mode&lt;/b&gt;(net_connect, 'interface')&lt;br&gt;up to 5 prompt reads, 0.2 s apart; RuntimeError if the&lt;br&gt;CLI did not actually enter (config-if)#" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="580" y="1292" width="360" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="b14" value="add_step(changed=True, msg='Interface X configured.',&lt;br&gt;commands=cmds, commands_sent=cmds, settings, stdout)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1440" width="440" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="eb1" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="b1" target="b2" />
+        <mxCell id="eb2" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="b2" target="b3" />
+        <mxCell id="eb3" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="b3" target="b4" />
+        <mxCell id="eb4" value="yes" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="b4" target="b4a" />
+        <mxCell id="eb5" value="no" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="b4" target="b5" />
+        <mxCell id="eb6" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="b5" target="b6" />
+        <mxCell id="eb7" value="yes" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="b6" target="b6a" />
+        <mxCell id="eb8" value="no" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="b6" target="b7" />
+        <mxCell id="eb9" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="b7" target="b8" />
+        <mxCell id="eb10" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="b8" target="b9" />
+        <mxCell id="eb11" value="yes" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="b9" target="b9a" />
+        <mxCell id="eb12" value="no" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="b9" target="b10" />
+        <mxCell id="eb13" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="b10" target="b11" />
+        <mxCell id="eb14" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="b11" target="b12" />
+        <mxCell id="eb15" value="yes" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;strokeColor=#b85450;" edge="1" parent="1" source="b12" target="b12a" />
+        <mxCell id="eb16" value="no" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="b12" target="b13" />
+        <mxCell id="eb17" value="yes" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="b13" target="b13a" />
+        <mxCell id="eb18" value="no / after check" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="b13" target="b14" />
+        <mxCell id="eb19" value="next cmd" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#82b366;" edge="1" parent="1" source="b9a" target="b8" />
+        <mxCell id="n_b12" value="&lt;b&gt;_CLI_ERROR&lt;/b&gt;&lt;br&gt;^\\s*%?\\s*(?:error\\b|invalid input\\b|incomplete command\\b)&lt;br&gt;re.IGNORECASE | re.MULTILINE&lt;br&gt;&lt;br&gt;A rejected command (e.g. 'switchport general allowed vlan 1 untagged'&lt;br&gt;on an access port) fails the run instead of being skipped." style="shape=note;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="1120" width="420" height="140" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <diagram id="page-diff" name="3 - diff_interface (idempotency)">
+    <mxGraphModel dx="1422" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1000" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="c1" value="&lt;b&gt;diff_interface(desired, config, running)&lt;/b&gt;   module_utils/interfaces/interface_classes.py&lt;br&gt;delta = {'name': desired['name']} (+ 'port_type' when truthy);  changed = False" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="520" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" value="&lt;b&gt;enabled&lt;/b&gt; (desired not None)&lt;br&gt;config.enabled vs bool(desired)&lt;br&gt;-&amp;gt; delta['enabled']" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="110" width="520" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" value="&lt;b&gt;speed&lt;/b&gt; (desired not None)&lt;br&gt;_normalize_speed(desired) != _normalize_speed(config.speed)&lt;br&gt;-&amp;gt; delta['speed']" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="210" width="520" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c4" value="&lt;b&gt;description&lt;/b&gt; (always written into delta)&lt;br&gt;desired is None            -&amp;gt; ''            (no command)&lt;br&gt;desired == current         -&amp;gt; ''            (no command)&lt;br&gt;desired == '' (clears)     -&amp;gt; None -&amp;gt; 'no description'&lt;br&gt;otherwise                  -&amp;gt; desired -&amp;gt; 'description ...'" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="310" width="520" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="c5" value="&lt;b&gt;pvid&lt;/b&gt; (desired not None)&lt;br&gt;current = running.pvid&lt;br&gt;if running is not None and current is None: current = 1&lt;br&gt;current != desired -&amp;gt; delta['pvid']" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="440" width="520" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="c6" value="&lt;b&gt;vlans_untagged / vlans_tagged / vlans_disabled&lt;/b&gt;&lt;br&gt;for key in ('vlans_untagged', 'vlans_tagged', 'vlans_disabled'):&lt;br&gt;    desired_vlans = desired.get(key) or []&lt;br&gt;    if not desired_vlans: continue            # [] = leave alone&lt;br&gt;    current = getattr(running, key, []) if running else []&lt;br&gt;    if not set(desired_vlans).issubset(set(current)):&lt;br&gt;        delta[key] = list(desired_vlans)      # whole list, not the gap&lt;br&gt;        changed = True" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fontStyle=0;" vertex="1" parent="1">
+          <mxGeometry x="40" y="550" width="520" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="c7" value="&lt;b&gt;acceptable_frame_type&lt;/b&gt; (desired not None)&lt;br&gt;current = running.acceptable_frame_type, None -&amp;gt; 'all'&lt;br&gt;current != desired -&amp;gt; delta['acceptable_frame_type']" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="720" width="520" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="c8" value="if not changed: return None      # nothing to do&lt;br&gt;else:            return delta     # -&amp;gt; build_commands(delta)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="830" width="520" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n_c2" value="config may be None. current_enabled None != bool(desired), so a port missing from 'show interface configuration' always looks different. (The module pre-flights this, so it does not happen in practice.)" style="shape=note;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="620" y="110" width="440" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n_c3" value="Canonical map: auto, 10, 10m, 100, 100m, 1000, 1g, 1000m, 2500, 2.5g, 10000, 10g, 10000m.&lt;br&gt;An unknown switch token returns None -&amp;gt; treated as a difference (fail-safe, never silently equal)." style="shape=note;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="620" y="210" width="440" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n_c4" value="_current_description prefers running.description, falls back to config.description. The delta ALWAYS carries a description key because build_commands uses 'description is None' to mean 'clear'." style="shape=note;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="620" y="320" width="440" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n_c5" value="&lt;b&gt;VLAN-1 gap #1&lt;/b&gt;: the 'current = 1' fallback only applies when a running-config block EXISTS (commit 2b29937). If the port has no block, running is None -&amp;gt; current stays None -&amp;gt; pvid 1 differs -&amp;gt; 'switchport pvid 1' is sent on every run." style="shape=note;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="620" y="440" width="440" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="n_c6" value="&lt;b&gt;VLAN-1 gap #2 (the core bug)&lt;/b&gt;&lt;br&gt;The test is 'is every requested VLAN already listed in running-config'. VLAN 1's default membership is implicit: a port in VLAN 1 usually has NO 'switchport general allowed vlan 1 untagged' line, so the set never contains 1 -&amp;gt; command every run.&lt;br&gt;The mirror image: 'vlans_disabled: [1]' is only satisfied once 'no switchport general allowed vlan 1' appears in running-config, which it does not on a default port.&lt;br&gt;Because the WHOLE desired list is copied into the delta, already-present IDs are re-sent as well." style="shape=note;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="620" y="560" width="440" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="n_c7" value="'all' is the switch default but still compared, so a port that shows nothing for frame type is normalised to 'all' and matches." style="shape=note;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="620" y="760" width="440" height="70" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <diagram id="page-build" name="4 - build_commands">
+    <mxGraphModel dx="1422" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1500" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="d1" value="&lt;b&gt;build_commands(delta)&lt;/b&gt;   module_utils/interfaces/interface_builder.py&lt;br&gt;Pure function, no Netmiko / Ansible. Returns commands WITHOUT configure/end." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="600" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="d2" value="cmds = ['interface ' + _port_name(name, port_type)]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=middle;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="110" width="600" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="d3" value="enabled is False -&amp;gt; 'shutdown'&lt;br&gt;enabled is True  -&amp;gt; 'no shutdown'" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="190" width="600" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="d4" value="if 'speed' in delta:&lt;br&gt;    None -&amp;gt; 'no speed'  |  else -&amp;gt; 'speed &amp;lt;value&amp;gt;'" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="280" width="600" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="d5" value="if 'pvid' in delta:&lt;br&gt;    None -&amp;gt; 'no switchport pvid'  |  else -&amp;gt; 'switchport pvid &amp;lt;n&amp;gt;'&lt;br&gt;&lt;i&gt;emitted BEFORE any VLAN membership line&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="370" width="600" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="d6" value="vlans_untagged non-empty -&amp;gt;&lt;br&gt;'switchport general allowed vlan a,b,c untagged'" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="470" width="600" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="d7" value="vlans_tagged non-empty -&amp;gt;&lt;br&gt;'switchport general allowed vlan a,b,c tagged'" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="560" width="600" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="d8" value="vlans_disabled non-empty -&amp;gt;&lt;br&gt;'no switchport general allowed vlan a,b,c'   (no tagged/untagged suffix)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="650" width="600" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="d9" value="acceptable_frame_type == 'tagged' -&amp;gt; 'switchport acceptable frame tagged'&lt;br&gt;acceptable_frame_type == 'all'    -&amp;gt; 'switchport acceptable frame all'" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="740" width="600" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="d10" value="description truthy -&amp;gt; 'description &amp;lt;v&amp;gt;' (quoted when it contains a space)&lt;br&gt;description is None -&amp;gt; 'no description'" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="830" width="600" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="d11" value="cmds.append('exit')   -&amp;gt; return cmds" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;align=left;verticalAlign=middle;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="920" width="600" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="n_d2" value="_PORT_TYPE_CLI: gigabitethernet|gi -&amp;gt; gigabitEthernet, two-gigabitethernet|tw -&amp;gt; two-gigabitEthernet, ten-gigabitethernet|te -&amp;gt; ten-gigabitEthernet, fastethernet|fa -&amp;gt; fastEthernet.&lt;br&gt;A name that already contains a space is passed through unchanged (port_type ignored). Unknown port_type raises ValueError." style="shape=note;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="700" y="100" width="440" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="n_d5" value="Ordering matters and is fixed here: pvid first, then untagged, tagged and disabled membership, then frame type and description. A 'no switchport general allowed vlan' can therefore remove the VLAN that was just made the PVID." style="shape=note;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="700" y="370" width="440" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="n_d6" value="&lt;b&gt;No port-mode command on this platform&lt;/b&gt;: JetStream has no 'switchport mode general'; the 'switchport general ...' commands apply to any physical port directly. So an 'Error:' / 'Invalid input' on these lines is about the VLAN or its state (e.g. VLAN 1 not removable, VLAN not yet created), never a missing port mode." style="shape=note;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="700" y="470" width="440" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="n_d8" value="The delta only carries changed keys, so the 'in delta' guards keep unchanged settings out of the command list. The description key is always present, which is why it needs the ''-means-unchanged convention." style="shape=note;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="700" y="650" width="440" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="n_d10" value="The parser accepts 'description X', 'description &quot;X Y&quot;' and 'no description'. _unquote strips one pair of surrounding double quotes." style="shape=note;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="700" y="830" width="440" height="80" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <diagram id="page-vlan1" name="5 - VLAN 1 fault map">
+    <mxGraphModel dx="1422" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1620" pageHeight="1200" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="e0" value="&lt;b&gt;Why the three VLAN commands misbehave on VLAN 1&lt;/b&gt;&lt;br&gt;VLAN 1 is the switch default: it is the default PVID and the default untagged membership, and it is normally NOT printed in running-config as membership. The diff trusts running-config literally, so the implicit default is invisible to it." style="text;html=1;align=left;verticalAlign=top;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="1560" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="h1" value="&lt;b&gt;vlans_untagged: [1]&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="20" y="70" width="500" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="h2" value="&lt;b&gt;vlans_tagged: [1]&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="550" y="70" width="500" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="h3" value="&lt;b&gt;vlans_disabled: [1]&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="70" width="500" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="&lt;b&gt;1. Task input&lt;/b&gt;&lt;br&gt;desired['vlans_untagged'] = [1]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="20" y="130" width="500" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="&lt;b&gt;2. diff_interface gate&lt;/b&gt;&lt;br&gt;set([1]).issubset(set(running.vlans_untagged))?&lt;br&gt;running.vlans_untagged is filled only from explicit&lt;br&gt;'switchport general allowed vlan ... untagged' lines." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="20" y="210" width="500" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="&lt;b&gt;3. Command emitted&lt;/b&gt;&lt;br&gt;switchport general allowed vlan 1 untagged" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fontFamily=Courier New;" vertex="1" parent="1">
+          <mxGeometry x="20" y="310" width="500" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="&lt;b&gt;4. Switch after the command&lt;/b&gt;&lt;br&gt;Port already carries VLAN 1 untagged, so nothing is written.&lt;br&gt;running-config still has no 'allowed vlan 1 untagged' line." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="20" y="390" width="500" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="&lt;b&gt;5. Verdict&lt;/b&gt;&lt;br&gt;&lt;b&gt;NON-CONVERGENT.&lt;/b&gt; Every run reports changed=true and re-sends the same&lt;br&gt;command. The port is fine; only the report is wrong." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="20" y="490" width="500" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" value="&lt;b&gt;6. Minimal fix&lt;/b&gt;&lt;br&gt;Treat 1 as implicitly present: satisfied when 1 not in&lt;br&gt;running.vlans_disabled (see page 3 / parser seeding).&lt;br&gt;And put only the missing IDs in the delta:" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="20" y="590" width="500" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" value="&lt;b&gt;1. Task input&lt;/b&gt;&lt;br&gt;desired['vlans_tagged'] = [1]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="550" y="130" width="500" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" value="&lt;b&gt;2. diff_interface gate&lt;/b&gt;&lt;br&gt;set([1]).issubset(set(running.vlans_tagged))?&lt;br&gt;Tagged VLAN 1 is NOT a default, so this only converges once&lt;br&gt;the command actually took effect." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="550" y="210" width="500" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" value="&lt;b&gt;3. Command emitted&lt;/b&gt;&lt;br&gt;switchport general allowed vlan 1 tagged" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fontFamily=Courier New;" vertex="1" parent="1">
+          <mxGeometry x="550" y="310" width="500" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" value="&lt;b&gt;4. Switch after the command&lt;/b&gt;&lt;br&gt;If the port is in general mode, running-config gains the line and the&lt;br&gt;subset test passes on the next run (converges).&lt;br&gt;If the port is still in access mode, the command is rejected." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="550" y="390" width="500" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" value="&lt;b&gt;5. Verdict&lt;/b&gt;&lt;br&gt;Idempotent once the switch stores the line (no port mode needed).&lt;br&gt;If the switch refuses it, '% Invalid input' -&amp;gt; _CLI_ERROR&lt;br&gt;-&amp;gt; RuntimeError -&amp;gt; fail_json." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="550" y="500" width="500" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" value="&lt;b&gt;6. Minimal fix&lt;/b&gt;&lt;br&gt;No mode command needed on this platform. Remaining work is the&lt;br&gt;delta only: send the missing IDs instead of the whole list." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="550" y="600" width="500" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="e13" value="&lt;b&gt;1. Task input&lt;/b&gt;&lt;br&gt;desired['vlans_disabled'] = [1]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="130" width="500" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e14" value="&lt;b&gt;2. diff_interface gate&lt;/b&gt;&lt;br&gt;set([1]).issubset(set(running.vlans_disabled))?&lt;br&gt;A default port has no 'no switchport general allowed vlan 1' line,&lt;br&gt;so vlans_disabled is [] and the test always fails." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="210" width="500" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="e15" value="&lt;b&gt;3. Command emitted&lt;/b&gt;&lt;br&gt;no switchport general allowed vlan 1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fontFamily=Courier New;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="310" width="500" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e16" value="&lt;b&gt;4. Switch after the command&lt;/b&gt;&lt;br&gt;VLAN 1 is the switch default and is not removable on JetStream:&lt;br&gt;the switch either accepts it silently (no config change) or rejects it.&lt;br&gt;When it does apply, the port loses its untagged VLAN 1." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="390" width="500" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="e17" value="&lt;b&gt;5. Verdict&lt;/b&gt;&lt;br&gt;&lt;b&gt;NON-CONVERGENT and/or DESTRUCTIVE.&lt;/b&gt; Silently ignored -&amp;gt; resent every&lt;br&gt;run. Rejected -&amp;gt; RuntimeError. Applied -&amp;gt; if pvid is 1 or unset the port&lt;br&gt;is left with no untagged VLAN." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="500" width="500" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="e18" value="&lt;b&gt;6. Minimal fix&lt;/b&gt;&lt;br&gt;Refuse (or warn and skip) 1 in vlans_disabled, and refuse when the&lt;br&gt;effective pvid (desired or current) is 1. Never let a 'no ... allowed vlan'&lt;br&gt;remove the VLAN that is the port's own PVID." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="610" width="500" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="f1" value="&lt;b&gt;Shared root cause&lt;/b&gt;&lt;br&gt;diff_interface and parse_running_config model 'what the CLI prints', not 'what the switch is'. VLAN 1 exists on every port whether or not a line says so, and pvid already has a hand-written default (pvid=1) while VLAN 1 membership has none. The untagged and disabled paths are mirror images of the same missing normalisation." style="shape=note;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="20" y="720" width="1030" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="f2" value="&lt;b&gt;Suggested patch (3 small edits, no new API)&lt;/b&gt;&lt;br&gt;&lt;br&gt;1) interface_classes.diff_interface, VLAN loop -&amp;gt; send only the gap and give VLAN 1 its default:&lt;br&gt;&amp;nbsp;&amp;nbsp;missing = set(desired_vlans) - set(current_vlans)&lt;br&gt;&amp;nbsp;&amp;nbsp;if key == 'vlans_untagged' and 1 in missing and 1 not in set(getattr(running,'vlans_disabled',[]) or []):&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;missing.discard(1)          # VLAN 1 untagged is the implicit default&lt;br&gt;&amp;nbsp;&amp;nbsp;if key == 'vlans_disabled' and 1 in missing and 1 not in set(getattr(running,'vlans_untagged',[]) or []):&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;missing.discard(1)          # nothing to remove, switch does not store it&lt;br&gt;&amp;nbsp;&amp;nbsp;if missing: delta[key] = sorted(missing); changed = True&lt;br&gt;&lt;br&gt;2) same function, pvid: drop the 'running is not None' condition so a missing block is also VLAN 1:&lt;br&gt;&amp;nbsp;&amp;nbsp;if current_pvid is None: current_pvid = 1&lt;br&gt;&lt;br&gt;3) build_commands: reject 1 in vlans_disabled when the effective pvid is 1 (raise ValueError). No port-mode&lt;br&gt;&amp;nbsp;&amp;nbsp;command is needed on JetStream - 'switchport general ...' applies directly." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;align=left;verticalAlign=top;spacingLeft=8;spacingTop=6;fontFamily=Courier New;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="20" y="830" width="1560" height="230" as="geometry" />
+        </mxCell>
+        <mxCell id="f3" value="&lt;b&gt;How to confirm on the switch&lt;/b&gt;: configure a port in VLAN 1 only, then run 'show running-config interface two-gigabitEthernet 1/0/1' and note whether an 'allowed vlan 1 untagged' or 'no switchport general allowed vlan 1' line appears. Repeat after 'switchport general allowed vlan 1 untagged' and after 'no switchport general allowed vlan 1'. That single observation decides which of the two branches above you need." style="shape=note;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="720" width="500" height="90" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

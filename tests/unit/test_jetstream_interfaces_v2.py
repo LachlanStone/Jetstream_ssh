@@ -11,7 +11,11 @@ from plugins.module_utils.interfaces.interface_classes import (
     diff_interface,
 )
 from plugins.module_utils.interfaces.interface_parsers import parse_running_config
-from plugins.modules.jetstream_interfaces_v2 import configure_interface, run_module
+from plugins.modules.jetstream_interfaces_v2 import (
+    _validate_vlan_membership,
+    configure_interface,
+    run_module,
+)
 
 
 def _desired(overrides=None):
@@ -159,6 +163,26 @@ class TestDiffInterface(unittest.TestCase):
             _desired({"vlans_disabled": [10, 20]}), config, running
         )
         self.assertEqual(delta["vlans_disabled"], [10])
+
+    def test_vlan1_untagged_is_implicit_when_no_interface_block(self):
+        self.assertIsNone(
+            diff_interface(_desired({"vlans_untagged": [1]}), running=None)
+        )
+
+    def test_vlan1_untagged_is_implicit_on_bare_interface(self):
+        running = parse_running_config(
+            "interface two-gigabitEthernet 1/0/1\n  spanning-tree\n"
+        )[0]
+        self.assertIsNone(
+            diff_interface(_desired({"vlans_untagged": [1]}), running=running)
+        )
+
+    def test_vlan1_disabled_from_implicit_untagged(self):
+        running = parse_running_config(
+            "interface two-gigabitEthernet 1/0/1\n  spanning-tree\n"
+        )[0]
+        delta = diff_interface(_desired({"vlans_disabled": [1]}), running=running)
+        self.assertEqual(delta["vlans_disabled"], [1])
 
     def test_disabled_vlans_default_port_vlan1(self):
         config = InterfaceConfig("Tw1/0/1", "Enable", "Auto", "Auto", "Disable", "")
@@ -389,6 +413,54 @@ class TestRunModule(unittest.TestCase):
 
         conn.config_mode.assert_not_called()
         module.exit_json.assert_called_once()
+
+    def test_duplicate_vlan_in_one_category_fails_before_connecting(self):
+        module = MagicMock()
+        module.params = {"host": "192.0.2.10", "interfaces": [
+            _desired({"vlans_tagged": [20, 20]}),
+        ]}
+
+        with patch("plugins.modules.jetstream_interfaces_v2.build_device") as build, \
+             patch("plugins.modules.jetstream_interfaces_v2.ConnectHandler") as connect:
+            with self.assertRaisesRegex(
+                ValueError, "VLAN 20 is listed twice in vlans_tagged"
+            ):
+                run_module(module)
+
+        build.assert_not_called()
+        connect.assert_not_called()
+        module.exit_json.assert_not_called()
+
+    def test_vlan_in_two_categories_fails_before_connecting(self):
+        for first, second in (
+            ("vlans_untagged", "vlans_tagged"),
+            ("vlans_untagged", "vlans_disabled"),
+            ("vlans_tagged", "vlans_disabled"),
+        ):
+            with self.subTest(first=first, second=second):
+                module = MagicMock()
+                module.params = {"host": "192.0.2.10", "interfaces": [
+                    _desired({first: [110], second: [110]}),
+                ]}
+
+                with patch("plugins.modules.jetstream_interfaces_v2.build_device") as build, \
+                     patch("plugins.modules.jetstream_interfaces_v2.ConnectHandler") as connect:
+                    with self.assertRaisesRegex(
+                        ValueError,
+                        f"VLAN 110 is listed in both {first} and {second}",
+                    ):
+                        run_module(module)
+
+                build.assert_not_called()
+                connect.assert_not_called()
+                module.exit_json.assert_not_called()
+
+    def test_vlan_validation_accepts_distinct_vlans(self):
+        _validate_vlan_membership(_desired({
+            "vlans_untagged": [10],
+            "vlans_tagged": [20, 30],
+            "vlans_disabled": [40],
+        }))
 
 
 if __name__ == "__main__":
