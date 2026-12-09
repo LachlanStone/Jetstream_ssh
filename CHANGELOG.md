@@ -2,6 +2,20 @@
 
 The version below is kept in sync with [`galaxy.yml`](galaxy.yml).
 
+## 1.3.2
+
+- Add `docs/README.md` as the documentation index and link every usage page to the `module_utils` page it uses.
+- Add usage page `docs/usage/jetstream_vlans.md`, covering VLAN options, validation and return values.
+- Add `module_utils` reference pages for `send_command`, `collector`, `device`, `config_mode`, `acls`, `interfaces` and `vlans`, each linking back to the modules that import it.
+- Add `scripts/check_docs_coverage.py`, which checks documentation coverage of modules and utilities, option coverage, cross-links and relative links.
+- Document collector return fields (`current_state`, `commands_sent`, and the corrected `last_command` description) in the module `RETURN` docs.
+
+## 1.3.1
+
+- Increase the `show running-config` read timeout and retry coverage so slow running-config reads no longer fail.
+- Add a configurable Netmiko connection timeout in `device.py` for high-latency links.
+- Harden `jetstream_interfaces` and `jetstream_vlans`: refuse to apply changes when `show running-config` cannot be read, fail early on invalid VLAN input before connecting, and fail when the switch rejects a VLAN command.
+
 ## 1.3.0
 
 - Add `docs/usage/jetstream_interfaces.md` covering interface options, VLAN membership rules, `port_type` vs `speed`, check mode, return values and errors.
