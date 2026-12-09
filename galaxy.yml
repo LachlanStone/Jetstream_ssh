@@ -17,19 +17,19 @@ documentation: "https://github.com/LachlanStone/JetStream/tree/main/docs"
 description: "Ansible modules for TP-Link JetStream (Omada) switches over SSH"
 build_ignore:
   - .git*
-  - .mypy_cache
-  - .tokensave
-  - .snippets
-  - .vscode
-  - "*.log"
-  - __pycache__
-  - scripts
-  - archive
-  - ansible_collections
-  - AI
   - .ansible
-  - "*.mypy_cache"
-  - "*.pytest_cache"
-  - user-design.md
+  - .envrc
+  - .kiro
+  - .snippets
+  - .tokensave
+  - .vscode
   - .pre-commit-config.yaml
-  - "**/.kiro"
+  - AI
+  - ansible_collections
+  - archive
+  - scripts
+  - tests
+  - "**/__pycache__"
+  - "**/*.mypy_cache"
+  - "**/*.pytest_cache"
+  - "**/*.log"
