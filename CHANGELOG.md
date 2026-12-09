@@ -2,6 +2,14 @@
 
 The version below is kept in sync with [`galaxy.yml`](galaxy.yml).
 
+## 1.5.0
+
+- Add `jetstream_static_routes` module: idempotently manage static IPv4 routes keyed by `destination`, `mask` and `gateway`, with optional administrative distance, `state: present`/`absent`, check mode and validation before connecting. A distance change removes the existing route before adding the replacement.
+- Add `static_route_builder` and `static_route_parsers` module_utils for CLI command building, idempotency deltas and parsing `ip route` lines from `show running-config`, with unit, live and integration test coverage.
+- Add shared `cli_errors` module_utils: one case-insensitive, line-anchored rejection detector now used by `jetstream_static_routes`, `jetstream_interfaces`, `jetstream_vlans` and `jetstream_user`, so rejections such as `Operation failed` no longer report `changed: true`.
+- Harden `jetstream_static_routes`: fail the task when the switch rejects a command, retry and refuse empty `show running-config` reads, validate all routes before connecting, and keep steps recorded when a run fails midway.
+- Add usage and `module_utils` documentation for static routes, a docs index and README entry, and document the actual `commands_sent` contract in the module spec.
+
 ## 1.4.1
 
 - Add `docs/diagrams/plugins_dependency_graph.drawio`, a combined draw.io dependency graph covering every plugin. All eight Ansible modules and all 18 `module_utils` files appear as labelled nodes, grouped into a shared-core cluster and per-domain clusters for ACLs, interfaces, SNMP server and VLANs.
