@@ -3,8 +3,10 @@ import unittest
 import unittest.mock as mock
 
 from plugins.module_utils.device import (
+    DEFAULT_CONN_TIMEOUT,
     DEFAULT_READ_TIMEOUT,
     build_device,
+    conn_timeout,
     read_timeout_override,
 )
 
@@ -79,6 +81,27 @@ class TestBuildDevice(unittest.TestCase):
             device = build_device(params)
 
         self.assertEqual(device["read_timeout_override"], 300.0)
+
+    def test_conn_timeout_defaults_and_overrides(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(conn_timeout(), DEFAULT_CONN_TIMEOUT)
+        with mock.patch.dict(os.environ, {"JETSTREAM_CONN_TIMEOUT": "20"}):
+            self.assertEqual(conn_timeout(), 20.0)
+        self.assertEqual(conn_timeout({"conn_timeout": 45}), 45.0)
+        with self.assertRaises(ValueError):
+            conn_timeout({"conn_timeout": 0})
+
+    def test_build_device_includes_conn_timeout(self):
+        params = {
+            "host": "192.0.2.10",
+            "port": 22,
+            "username": "admin",
+            "password": "pwd",
+            "enable_password": "secret",
+        }
+        with mock.patch.dict(os.environ, {}, clear=True):
+            device = build_device(params)
+        self.assertEqual(device["conn_timeout"], DEFAULT_CONN_TIMEOUT)
 
 
 if __name__ == "__main__":
