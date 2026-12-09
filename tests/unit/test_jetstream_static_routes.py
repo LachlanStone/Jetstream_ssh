@@ -4,18 +4,15 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from ansible_collections.lachlanstone.jetstream.plugins.module_utils.collector import (
-    ResultCollector,
-)
-from ansible_collections.lachlanstone.jetstream.plugins.module_utils.static_routes.static_route_builder import (
+from plugins.module_utils.collector import ResultCollector
+from plugins.module_utils.static_routes.static_route_builder import (
     build_static_route_delta,
 )
-from ansible_collections.lachlanstone.jetstream.plugins.module_utils.static_routes.static_route_parsers import (
+from plugins.module_utils.static_routes.static_route_parsers import (
+    get_current_static_routes,
     parse_running_config_static_routes,
 )
-from ansible_collections.lachlanstone.jetstream.plugins.modules import (
-    jetstream_static_routes as mod,
-)
+from plugins.modules import jetstream_static_routes as mod
 
 
 RUNNING_CONFIG_SAMPLE = """
@@ -51,6 +48,35 @@ class TestStaticRouteParsers:
 
     def test_parse_empty_output(self):
         assert parse_running_config_static_routes("") == []
+
+    def test_get_current_static_routes_queries_view(self):
+        net_connect = MagicMock()
+        with patch(
+            "plugins.module_utils.static_routes.static_route_parsers.send_command",
+            return_value=RUNNING_CONFIG_SAMPLE,
+        ) as mock_send:
+            routes = get_current_static_routes(net_connect)
+
+        mock_send.assert_called_once()
+        assert net_connect is mock_send.call_args[0][0]
+        assert routes[0]["gateway"] == "10.10.10.1"
+
+    def test_get_current_static_routes_accepts_no_routes(self):
+        net_connect = MagicMock()
+        with patch(
+            "plugins.module_utils.static_routes.static_route_parsers.send_command",
+            return_value='!\nhostname "switch-01"\n!\n',
+        ):
+            assert get_current_static_routes(net_connect) == []
+
+    def test_get_current_static_routes_refuses_empty_read(self):
+        net_connect = MagicMock()
+        with patch(
+            "plugins.module_utils.static_routes.static_route_parsers.send_command",
+            return_value="",
+        ):
+            with pytest.raises(RuntimeError, match="refusing to apply changes"):
+                get_current_static_routes(net_connect)
 
 
 class TestStaticRouteBuilder:
@@ -113,7 +139,8 @@ class TestStaticRouteBuilder:
             "state": "present",
         }
         assert build_static_route_delta(route, current_routes=current) == [
-            "ip route 192.168.20.0 255.255.255.0 10.10.10.2 155"
+            "no ip route 192.168.20.0 255.255.255.0 10.10.10.2 100",
+            "ip route 192.168.20.0 255.255.255.0 10.10.10.2 155",
         ]
 
     def test_absent_route_removes_existing(self):
@@ -133,6 +160,25 @@ class TestStaticRouteBuilder:
         }
         assert build_static_route_delta(route, current_routes=current) == [
             "no ip route 0.0.0.0 0.0.0.0 10.10.10.1"
+        ]
+
+    def test_absent_route_includes_current_distance(self):
+        current = [
+            {
+                "destination": "198.51.100.0",
+                "mask": "255.255.255.0",
+                "gateway": "10.10.10.2",
+                "distance": 155,
+            }
+        ]
+        route = {
+            "destination": "198.51.100.0",
+            "mask": "255.255.255.0",
+            "gateway": "10.10.10.2",
+            "state": "absent",
+        }
+        assert build_static_route_delta(route, current_routes=current) == [
+            "no ip route 198.51.100.0 255.255.255.0 10.10.10.2 155"
         ]
 
     def test_absent_route_already_missing(self):
@@ -177,6 +223,72 @@ class TestStaticRouteModule:
         assert step["name"] == "configure_static_route:0.0.0.0/0.0.0.0->10.10.10.1"
         assert step["changed"] is True
         net_connect.send_command.assert_not_called()
+
+    def test_configure_static_route_already_in_sync(self):
+        net_connect = MagicMock()
+        collector = ResultCollector()
+        route = {
+            "destination": "0.0.0.0",
+            "mask": "0.0.0.0",
+            "gateway": "10.10.10.1",
+            "distance": None,
+            "state": "present",
+        }
+        current = [dict(route, distance=None)]
+        mod.configure_static_route(
+            net_connect, route, collector, check_mode=False, current_routes=current
+        )
+        result = collector.return_info()
+        assert result["changed"] is False
+        assert result["steps"][0]["changed"] is False
+        net_connect.send_command.assert_not_called()
+
+    def test_configure_static_route_raises_on_rejected_command(self):
+        net_connect = MagicMock()
+        collector = ResultCollector()
+        route = {
+            "destination": "0.0.0.0",
+            "mask": "0.0.0.0",
+            "gateway": "10.10.10.300",
+            "distance": None,
+            "state": "present",
+        }
+        with patch.object(mod, "ensure_global_config"), patch.object(
+            mod, "send_command", return_value="Invalid input: 10.10.10.300"
+        ):
+            with pytest.raises(RuntimeError, match="failed"):
+                mod.configure_static_route(
+                    net_connect, route, collector, check_mode=False, current_routes=[]
+                )
+
+    def test_run_module_rejects_bad_distance_before_connecting(self):
+        fake_module = MagicMock()
+        fake_module.params = {
+            "host": "192.168.0.1",
+            "port": 22,
+            "username": "admin",
+            "password": "secret",
+            "enable_password": "",
+            "routes": [
+                {
+                    "destination": "0.0.0.0",
+                    "mask": "0.0.0.0",
+                    "gateway": "10.10.10.1",
+                    "distance": 0,
+                    "state": "present",
+                }
+            ],
+        }
+        fake_module.check_mode = False
+        fake_module._verbosity = 0
+
+        with patch.object(mod, "ConnectHandler") as mock_connect, patch.object(
+            mod, "build_device", return_value={}
+        ):
+            with pytest.raises(ValueError, match="between 1 and 255"):
+                mod.run_module(fake_module)
+
+        mock_connect.assert_not_called()
 
     def test_configure_static_route_applies_command(self):
         net_connect = MagicMock()

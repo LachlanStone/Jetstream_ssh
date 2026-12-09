@@ -14,6 +14,7 @@ How to call each module: options, examples, check mode, return values and limits
 - [jetstream_command](usage/jetstream_command.md) — arbitrary CLI commands
 - [jetstream_interfaces](usage/jetstream_interfaces.md) — speed, state, description, PVID, VLAN membership
 - [jetstream_save](usage/jetstream_save.md) — copy running config to startup config
+- [jetstream_static_routes](usage/jetstream_static_routes.md) — static IPv4 routes
 - [jetstream_system](usage/jetstream_system.md) — hostname, location, contact, LLDP, DNS, NTP
 - [jetstream_user](usage/jetstream_user.md) — local user accounts
 - [jetstream_vlans](usage/jetstream_vlans.md) — VLANs and SVIs
@@ -38,8 +39,10 @@ Shared helpers imported by the modules. Each page lists the modules that use it.
 - [collector](development/module_utils/collector.md) — `ResultCollector`, the shared result accumulator
 - [device](development/module_utils/device.md) — Netmiko device dict and the timeout options
 - [config_mode](development/module_utils/config_mode.md) — CLI mode detection and config-mode guards
+- [cli_errors](development/module_utils/cli_errors.md) — shared detection of commands the switch rejected
 - [acls](development/module_utils/acls.md) — `ACL`, `ACLRule`, ACL parsers and protocol names
 - [interfaces](development/module_utils/interfaces.md) — interface models, parsers, builder and diff
+- [static_routes](development/module_utils/static_routes.md) — static route command builder and running-config parser
 - [vlans](development/module_utils/vlans.md) — VLAN command builder and running-config parser
 
 ## Diagrams

@@ -1,5 +1,6 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
+# MIT License (see LICENSE)
 
 from __future__ import absolute_import, division, print_function
 
@@ -14,6 +15,11 @@ description:
   - Configure or remove static IPv4 routes on TP-Link JetStream switches over SSH.
   - Compares desired routes against ``show running-config`` so only missing,
     changed, or unwanted routes are modified.
+version_added: "1.4.0"
+author:
+  - Lachlan Stone (@lachlanstone)
+requirements:
+  - netmiko
 options:
   host:
     description: Switch IP address or hostname.
@@ -66,6 +72,11 @@ options:
         default: present
         choices: [present, absent]
         type: str
+notes:
+  - Supports check mode.
+  - Reads C(show running-config) before writing. If the read returns nothing, the module fails instead of applying changes from an unknown state.
+  - Fails when the switch rejects a command, e.g. an unreachable gateway.
+  - A route is identified by C(destination), C(mask) and C(gateway); the distance is an attribute of that route, not part of its identity.
 """
 
 EXAMPLES = r"""
@@ -89,14 +100,40 @@ EXAMPLES = r"""
 """
 
 RETURN = r"""
+msg:
+  description: Summary message.
+  returned: always
+  type: str
+switch:
+  description: Host the module connected to.
+  returned: always
+  type: str
 changed:
-  description: Whether any changes were made (or would be made in check mode).
+  description: Whether a real run would change (or did change) the switch; false in check mode when the routes already match.
   returned: always
   type: bool
-steps:
-  description: Per-route execution details.
+check_mode:
+  description: Whether the module ran in check mode.
   returned: always
-  type: dict
+  type: bool
+cmd:
+  description: Last command recorded by the collector; empty in check mode.
+  returned: always
+  type: str
+current_state:
+  description: Name of the last step recorded by the collector, when any.
+  returned: always
+  type: str
+commands_sent:
+  description: Commands sent during the run.
+  returned: when verbosity is at least 4
+  type: list
+  elements: str
+steps:
+  description: Per-route step results; more detail is returned at higher Ansible verbosity.
+  returned: always
+  type: list
+  elements: dict
 """
 
 import logging
@@ -105,6 +142,9 @@ import traceback
 from ansible.module_utils.basic import AnsibleModule
 from netmiko import ConnectHandler
 
+from ansible_collections.lachlanstone.jetstream.plugins.module_utils.cli_errors import (
+    find_cli_error,
+)
 from ansible_collections.lachlanstone.jetstream.plugins.module_utils.collector import (
     ResultCollector,
 )
@@ -120,6 +160,7 @@ from ansible_collections.lachlanstone.jetstream.plugins.module_utils.send_comman
 )
 from ansible_collections.lachlanstone.jetstream.plugins.module_utils.static_routes.static_route_builder import (
     build_static_route_delta,
+    static_route_label,
 )
 from ansible_collections.lachlanstone.jetstream.plugins.module_utils.static_routes.static_route_parsers import (
     get_current_static_routes,
@@ -128,9 +169,23 @@ from ansible_collections.lachlanstone.jetstream.plugins.module_utils.static_rout
 logger = logging.getLogger(__name__)
 
 
-def configure_static_route(
-    net_connect, route, collector, check_mode, current_routes=None
+def _record_step(
+    collector, name, route, changed, msg, commands, stdout, commands_sent=None
 ):
+    """Record one route step; ``commands_sent`` is only passed when commands were sent."""
+    step_result = {
+        "changed": changed,
+        "msg": msg,
+        "commands": commands,
+        "settings": route,
+        "stdout": stdout,
+    }
+    if commands_sent is not None:
+        step_result["commands_sent"] = commands_sent
+    collector.add_step(name=name, step_result=step_result)
+
+
+def configure_static_route(net_connect, route, collector, check_mode, current_routes):
     """Apply or remove one static route on the device.
 
     Args:
@@ -141,35 +196,33 @@ def configure_static_route(
         check_mode (bool): When True, skip sending; report what would change.
         current_routes (list[dict]|None): Parsed running-config static routes.
     """
-    route_label = f"{route['destination']}/{route['mask']}->{route['gateway']}"
+    route_label = static_route_label(route)
     step_name = f"configure_static_route:{route_label}"
     cmds = build_static_route_delta(route, current_routes)
 
     if cmds is None:
-        collector.add_step(
-            name=step_name,
-            step_result={
-                "changed": False,
-                "msg": f"Static route {route_label}: already in desired state, no changes needed.",
-                "commands": [],
-                "settings": route,
-                "stdout": "",
-            },
+        _record_step(
+            collector,
+            step_name,
+            route,
+            changed=False,
+            msg=f"Static route {route_label}: already in desired state, no changes needed.",
+            commands=[],
+            stdout="",
         )
         return
 
     if check_mode:
         msg = f"Static route {route_label}: would apply {len(cmds)} command(s)."
         logger.info(msg)
-        collector.add_step(
-            name=step_name,
-            step_result={
-                "changed": True,
-                "msg": msg,
-                "commands": cmds,
-                "settings": route,
-                "stdout": "",
-            },
+        _record_step(
+            collector,
+            step_name,
+            route,
+            changed=True,
+            msg=msg,
+            commands=cmds,
+            stdout="",
         )
         return
 
@@ -186,17 +239,20 @@ def configure_static_route(
         )
         stdout_parts.append(f"# {cmd}\n{output}".strip())
         logger.info("Sent: %s | Output: %s", cmd, output.strip())
+        if find_cli_error(output):
+            raise RuntimeError(
+                f"Static route {route_label}: command {cmd!r} failed: {output.strip()}"
+            )
 
-    collector.add_step(
-        name=step_name,
-        step_result={
-            "changed": True,
-            "msg": f"Static route {route_label} configured.",
-            "commands": cmds,
-            "commands_sent": cmds,
-            "settings": route,
-            "stdout": "\n".join(stdout_parts),
-        },
+    _record_step(
+        collector,
+        step_name,
+        route,
+        changed=True,
+        msg=f"Static route {route_label} configured.",
+        commands=cmds,
+        stdout="\n".join(stdout_parts),
+        commands_sent=cmds,
     )
 
 
@@ -217,20 +273,33 @@ def run_module(module):
         module.exit_json(**result)
         return
 
+    # The builder is the single source of truth for route constraints. Validate
+    # every route (distance range) before connecting so invalid input fails
+    # early, instead of after some routes have already been applied.
+    for route in routes:
+        build_static_route_delta(route, [])
+
     with ConnectHandler(**device) as net_connect:
         net_connect.enable()
         if not module.check_mode:
             net_connect.config_mode(pattern=CONFIG_PROMPT)
 
         current_routes = get_current_static_routes(net_connect)
-        for route in routes:
-            configure_static_route(
-                net_connect,
-                route,
-                collector,
-                module.check_mode,
-                current_routes=current_routes,
-            )
+        try:
+            for route in routes:
+                configure_static_route(
+                    net_connect,
+                    route,
+                    collector,
+                    module.check_mode,
+                    current_routes=current_routes,
+                )
+        except Exception as e:
+            # Keep the steps already recorded so the failure shows what was applied.
+            result = collector.return_info()
+            result["msg"] = str(e)
+            result["exception"] = traceback.format_exc()
+            module.fail_json(**result)
 
     result = collector.return_info()
     module.exit_json(**result)

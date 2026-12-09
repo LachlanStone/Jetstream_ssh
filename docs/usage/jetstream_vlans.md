@@ -179,6 +179,7 @@ result. Typical causes:
 - [collector](../development/module_utils/collector.md) — accumulates step results and builds the return value
 - [device](../development/module_utils/device.md) — Netmiko connection and timeout handling
 - [config_mode](../development/module_utils/config_mode.md) — mode guards for `vlan` and `interface vlan` contexts
+- [cli_errors](../development/module_utils/cli_errors.md) — detects commands the switch rejected
 - [vlans](../development/module_utils/vlans.md) — command builder and running-config parser
 
 Back: [docs index](../README.md)

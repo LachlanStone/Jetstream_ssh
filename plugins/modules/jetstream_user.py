@@ -247,6 +247,9 @@ import traceback
 from ansible.module_utils.basic import AnsibleModule
 from netmiko import ConnectHandler
 
+from ansible_collections.lachlanstone.jetstream.plugins.module_utils.cli_errors import (
+    find_cli_error,
+)
 from ansible_collections.lachlanstone.jetstream.plugins.module_utils.send_command import (
     send_command,
 )
@@ -365,12 +368,7 @@ def read_existing_users(net_connect):
     for cmd in ("show user configuration", "show user account-list"):
         try:
             output = send_command(net_connect, cmd=cmd)
-            if (
-                output
-                and "Invalid input" not in output
-                and "Incomplete command" not in output
-                and "Error:" not in output
-            ):
+            if output and find_cli_error(output) is None:
                 users = parse_user_output(output)
                 if users:
                     return users
@@ -389,13 +387,9 @@ def _raise_on_cli_error(output, name):
     not raise. Without this check a rejected ``user name`` command would be
     reported as a successful change.
     """
-    text = _ANSI_ESCAPE.sub("", output or "")
-    if "Error:" not in text:
+    detail = find_cli_error(_ANSI_ESCAPE.sub("", output or ""))
+    if detail is None:
         return
-    detail = next(
-        (line.strip() for line in text.splitlines() if "Error:" in line),
-        "Error",
-    )
     raise ValueError(f"Switch rejected command for user '{name}': {detail}")
 
 

@@ -2,8 +2,7 @@
 # =============================================================================
 # MODULE: jetstream_static_routes
 # Tests: add route without distance, add route with distance, idempotency,
-#        check_mode, remove route (state: absent)
-# Bad data: distance out of range (0, 256)
+#        check_mode, remove route (state: absent)# Bad data: distance out of range (0, 256)
 # =============================================================================
 
 # ---------------------------------------------------------------------------
@@ -35,6 +34,35 @@
       - static_routes_present is not failed
     fail_msg: "static_routes_present failed: {{ static_routes_present.msg | default('no msg') }}"
   tags: [jetstream_static_routes, static_routes_present, never]
+
+# ---------------------------------------------------------------------------
+
+- name: "[static_routes] Configure the same static routes again (idempotency)"
+  lachlanstone.jetstream.jetstream_static_routes:
+    host: "{{ test_host }}"
+    port: "{{ test_port }}"
+    username: "{{ test_username }}"
+    password: "{{ test_password }}"
+    enable_password: "{{ test_enable_password }}"
+    read_timeout: "{{ test_read_timeout }}"
+    routes:
+      - destination: 192.0.2.0
+        mask: 255.255.255.0
+        gateway: 10.10.10.1
+      - destination: 198.51.100.0
+        mask: 255.255.255.0
+        gateway: 10.10.10.2
+        distance: 155
+  register: static_routes_present_again
+  tags: [jetstream_static_routes, static_routes_idempotent, never]
+
+- name: "[static_routes] Assert second run reported no change"
+  ansible.builtin.assert:
+    that:
+      - static_routes_present_again is not failed
+      - not (static_routes_present_again.changed | bool)
+    fail_msg: "Second identical run reported changed=true"
+  tags: [jetstream_static_routes, static_routes_idempotent, never]
 
 # ---------------------------------------------------------------------------
 
