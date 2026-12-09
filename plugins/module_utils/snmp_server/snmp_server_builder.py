@@ -106,11 +106,11 @@ def build_group_command(group):
     ]
     views = _group_views(group)
     if views["read_view"]:
-        parts += ["read", views["read_view"]]
+        parts += ["read", _quote(views["read_view"])]
     if views["write_view"]:
-        parts += ["write", views["write_view"]]
+        parts += ["write", _quote(views["write_view"])]
     if views["notify_view"]:
-        parts += ["notify", views["notify_view"]]
+        parts += ["notify", _quote(views["notify_view"])]
     return " ".join(parts)
 
 
@@ -163,15 +163,10 @@ def build_group_delta(group, current_groups=None):
         return [build_group_command(group)]
     if _groups_match(current, desired):
         return None
-    if (
-        str(current.get("security_model") or "").lower() != desired["security_model"]
-        or str(current.get("security_level") or "").lower()
-        != str(desired["security_level"]).lower()
-    ):
-        # Security model and level are part of the group identifier, so the
-        # existing entry must be removed before the new one can be created.
-        return [build_group_delete_command(current), build_group_command(group)]
-    return [build_group_command(group)]
+    # The create command carries the views, and the switch keys the group on
+    # name/model/level, so it answers a second create with "Operation failed.
+    # This group already exists." Any change means remove, then re-add.
+    return [build_group_delete_command(current), build_group_command(group)]
 
 
 def _user_protocols(user, security_level):

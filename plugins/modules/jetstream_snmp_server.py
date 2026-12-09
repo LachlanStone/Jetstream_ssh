@@ -244,6 +244,16 @@ logger = logging.getLogger(__name__)
 
 _ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
+# The switch reports a rejected command as ordinary prompt output, not as an
+# error status, so every phrasing it uses has to be listed here.
+_CLI_ERROR_PATTERNS = (
+    "Error:",
+    "Invalid input",
+    "Operation failed",
+    "illegal character",
+    "Bad command",
+)
+
 
 def _raise_on_cli_error(output):
     """Raise when the switch rejected an SNMP command.
@@ -252,16 +262,16 @@ def _raise_on_cli_error(output):
     raise. Without this check a rejected command would be reported as changed.
     """
     text = _ANSI_ESCAPE.sub("", output or "")
-    if "Error:" not in text and "Invalid input" not in text:
-        return
     detail = next(
         (
             line.strip()
             for line in text.splitlines()
-            if "Error:" in line or "Invalid input" in line
+            if any(pattern in line for pattern in _CLI_ERROR_PATTERNS)
         ),
-        "command rejected",
+        None,
     )
+    if detail is None:
+        return
     raise ValueError(f"Switch rejected SNMP command: {detail}")
 
 

@@ -24,9 +24,9 @@ jetstream_connection_defaults:
 # ------------------------------------------------------------------
 jetstream_manage_system: false
 jetstream_manage_users: false
-jetstream_manage_snmp: false
+jetstream_manage_snmp: true
 jetstream_manage_vlans: false
-jetstream_manage_interfaces: true
+jetstream_manage_interfaces: false
 jetstream_manage_acls: false
 jetstream_save_config: false
 jetstream_save_when: always          # 'always' or 'on-change'
@@ -70,8 +70,8 @@ jetstream_snmp_groups:
     security_model: v3
     security_level: authPriv
     read_view: readview
-    write_view: writeview
-    notify_view: notifyview
+    write_view:
+    notify_view:
 jetstream_snmp_users:
   - name: snmpuser
     group: snmpgroup
