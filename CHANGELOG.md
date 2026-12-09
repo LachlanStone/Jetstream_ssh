@@ -2,9 +2,13 @@
 
 The version below is kept in sync with [`galaxy.yml`](galaxy.yml).
 
-## 1.3.2
+## 1.4.0
 
 - Add `jetstream_snmp_server` module: start/stop the SNMP server with `snmp-server` / `no snmp-server`, and manage SNMP groups and users (including SNMPv3 auth/priv), with running-config idempotency, check mode, password redaction and optional save.
+- Align SNMP users with their group security levels, harden group updates and CLI error handling, and add unit, live and integration test coverage for the SNMP server module.
+
+## 1.3.2
+
 - Add `docs/README.md` as the documentation index and link every usage page to the `module_utils` page it uses.
 - Add usage page `docs/usage/jetstream_vlans.md`, covering VLAN options, validation and return values.
 - Add `module_utils` reference pages for `send_command`, `collector`, `device`, `config_mode`, `acls`, `interfaces` and `vlans`, each linking back to the modules that import it.
