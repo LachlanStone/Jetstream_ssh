@@ -53,7 +53,7 @@ options:
     required: true
     suboptions:
       vlan_id:
-        description: VLAN ID.
+        description: VLAN ID, from 1 to 4094.
         type: int
         required: true
       name:
@@ -62,22 +62,26 @@ options:
       ip_address:
         description:
           - Static IP address for the VLAN interface.
-          - Mutually exclusive with O(ip_dhcp).
+          - Requires O(vlans.subnet_mask).
+          - Mutually exclusive with O(vlans.ip_dhcp).
         type: str
       subnet_mask:
-        description: Dotted-decimal subnet mask for O(ip_address).
+        description:
+          - Dotted-decimal subnet mask for O(vlans.ip_address).
+          - Required when O(vlans.ip_address) is set.
         type: str
       ip_dhcp:
         description:
           - Allocate the VLAN interface address over DHCP.
-          - Mutually exclusive with O(ip_address).
+          - Mutually exclusive with O(vlans.ip_address).
         type: bool
         default: false
 notes:
   - Supports check mode.
   - Reads C(show running-config) before writing. If no VLAN can be parsed, the module fails instead of applying changes from an unknown state.
   - A name printed on a C(vlan 10-11) range is applied to every VLAN in that range.
-  - C(ip_dhcp=false) leaves an existing SVI address mode untouched; C(ip_dhcp=true) enables DHCP.
+  - O(vlans.ip_address) requires O(vlans.subnet_mask) and is mutually exclusive with O(vlans.ip_dhcp); invalid combinations fail before the switch is contacted.
+  - O(vlans.ip_dhcp) set to V(false) leaves an existing SVI address mode untouched; V(true) enables DHCP.
 """
 
 EXAMPLES = r"""

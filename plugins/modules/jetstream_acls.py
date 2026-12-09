@@ -119,6 +119,7 @@ options:
             type: int
 notes:
   - Supports check mode.
+  - O(acls.rules.protocol) and O(acls.rules.protocol_name) are mutually exclusive; set only one per rule.
 """
 
 EXAMPLES = r"""
@@ -177,6 +178,15 @@ cmd:
   description: Last command sent to the switch.
   returned: always
   type: str
+current_state:
+  description: Name of the last step recorded by the collector, when any.
+  returned: always
+  type: str
+commands_sent:
+  description: Commands sent during the run.
+  returned: when verbosity is at least 4
+  type: list
+  elements: str
 steps:
   description: Per-step results; more detail is returned at higher Ansible verbosity.
   returned: always

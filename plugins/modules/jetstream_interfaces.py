@@ -78,17 +78,26 @@ options:
         description: Port VLAN ID for untagged traffic. Omit to leave untouched.
         type: int
       vlans_untagged:
-        description: VLAN IDs the port carries untagged. Omit to leave untouched.
+        description:
+          - VLAN IDs the port carries untagged.
+          - Additive. Listed VLANs are added, and VLANs not listed are left as they are.
+          - Omit or leave empty to leave untouched.
         type: list
         elements: int
         default: []
       vlans_tagged:
-        description: VLAN IDs the port carries tagged. Omit to leave untouched.
+        description:
+          - VLAN IDs the port carries tagged.
+          - Additive. Listed VLANs are added, and VLANs not listed are left as they are.
+          - Omit or leave empty to leave untouched.
         type: list
         elements: int
         default: []
       vlans_disabled:
-        description: VLAN IDs removed from the port. Omit to leave untouched.
+        description:
+          - VLAN IDs removed from the port.
+          - Only VLANs currently allowed on the port are removed; others are ignored.
+          - Omit or leave empty to leave untouched.
         type: list
         elements: int
         default: []

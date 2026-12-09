@@ -94,9 +94,18 @@ check_mode:
   returned: always
   type: bool
 cmd:
-  description: The save command sent (or planned in check mode).
+  description: The save command sent; empty in check mode.
   returned: always
   type: str
+current_state:
+  description: Name of the last step recorded by the collector, when any.
+  returned: always
+  type: str
+commands_sent:
+  description: Commands sent during the run.
+  returned: when verbosity is at least 4
+  type: list
+  elements: str
 steps:
   description: Operation steps recorded by ResultCollector.
   returned: always

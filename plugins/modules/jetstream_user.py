@@ -225,6 +225,15 @@ cmd:
   description: Last command sent to the switch, with the account password redacted.
   returned: always
   type: str
+current_state:
+  description: Name of the last step recorded by the collector, when any.
+  returned: always
+  type: str
+commands_sent:
+  description: Commands sent during the run, with account passwords redacted.
+  returned: when verbosity is at least 4
+  type: list
+  elements: str
 steps:
   description: Per-step operation results recorded by ResultCollector.
   returned: always

@@ -71,7 +71,9 @@ options:
     type: dict
     suboptions:
       primary:
-        description: Primary DNS server address.
+        description:
+          - Primary DNS server address.
+          - Required when O(dns.secondary) is set.
         type: str
       secondary:
         description: Secondary DNS server address.
@@ -79,7 +81,7 @@ options:
   ntp:
     description:
       - NTP settings.
-      - Applied when C(type) is set to V(ntp), C(ntp_utc), at least 2 servers in C(ntp_servers), and C(ntp_fetch_time) are all provided.
+      - Applied when O(ntp.type) is V(ntp), O(ntp.ntp_utc), at least two entries in O(ntp.ntp_servers), and O(ntp.ntp_fetch_time) are all provided.
     type: dict
     suboptions:
       type:
@@ -97,8 +99,10 @@ options:
         description: Interval in minutes at which the switch polls NTP servers.
         type: int
 notes:
-  - Supports check mode. Current state is read first, so check mode reports C(changed: true) only when the switch differs from the requested settings.
+  - Supports check mode. Current state is read first, so check mode reports C(changed=true) only when the switch differs from the requested settings.
   - Only the blocks you supply are read and compared; an unreadable or unparsed state falls back to applying the requested values.
+  - O(dns.secondary) is ignored when O(dns.primary) is not set, and the step fails with an error message.
+  - O(ntp.type) must be V(ntp); any other value leaves NTP untouched. O(ntp.ntp_utc), at least two entries in O(ntp.ntp_servers) and O(ntp.ntp_fetch_time) are required, otherwise the step fails.
 """
 
 EXAMPLES = r"""
@@ -168,6 +172,19 @@ cmd:
   description: Last command sent to the switch.
   returned: always
   type: str
+current_state:
+  description: Name of the last step recorded by the collector, when any.
+  returned: always
+  type: str
+system_info:
+  description: Hostname, location and contact last read or applied.
+  returned: when verbosity is at least 2
+  type: dict
+commands_sent:
+  description: Commands sent during the run.
+  returned: when verbosity is at least 4
+  type: list
+  elements: str
 steps:
   description: Per-step results; more detail is returned at higher Ansible verbosity.
   returned: always
