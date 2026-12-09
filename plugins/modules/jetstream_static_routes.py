@@ -15,7 +15,7 @@ description:
   - Configure or remove static IPv4 routes on TP-Link JetStream switches over SSH.
   - Compares desired routes against ``show running-config`` so only missing,
     changed, or unwanted routes are modified.
-version_added: "1.4.0"
+version_added: "1.5.0"
 author:
   - Lachlan Stone (@lachlanstone)
 requirements:
