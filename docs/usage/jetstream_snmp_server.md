@@ -25,7 +25,6 @@ send the commands that are still needed.
     users:
       - name: snmpuser
         group: snmpgroup
-        version: "3"
         auth_protocol: sha
         auth_password: "{{ vault_snmp_auth_password }}"
         priv_protocol: des
@@ -39,7 +38,7 @@ This emits the equivalent of:
 configure
 snmp-server
 snmp-server group "snmpgroup" smode v3 slev authPriv read readview write writeview notify notifyview
-snmp-server user "snmpuser" "snmpgroup" 3 auth sha <auth-password> priv des <priv-password>
+snmp-server user "snmpuser" local "snmpgroup" smode v3 slev authPriv cmode SHA cpwd <auth-password> emode DES epwd <priv-password>
 exit
 ```
 
@@ -97,8 +96,7 @@ command.
 | Option | Default | Effect |
 |---|---|---|
 | `name` | required | User name, 1-16 characters, no spaces. |
-| `group` | required | Group the user belongs to. |
-| `version` | `"3"` | `"1"`, `"2c"` or `"3"`. |
+| `group` | required | Group the user belongs to. Its `security_model` and `security_level` are applied to the user; the group must be declared in `groups` or already exist on the switch, otherwise the module fails before sending anything. |
 | `auth_protocol` | `sha` | `md5`, `sha` or `none` (SNMPv3 only). |
 | `auth_password` | none | Required when `auth_protocol` is not `none`. |
 | `priv_protocol` | `des` | `des`, `aes` or `none` (SNMPv3 only). Availability of `aes` depends on firmware. |
@@ -106,14 +104,23 @@ command.
 | `update_password` | `on_create` | `on_create` or `always`; see below. |
 | `state` | `present` | `present` creates or updates the user; `absent` removes it. |
 
-For `version: "1"` and `version: "2c"`, authentication and privacy settings are
-not sent.
+A user inherits `smode`/`slev` from its group, so the credentials must match
+the group's `security_level`:
+
+| Group `security_level` | `auth_protocol` | `priv_protocol` |
+|---|---|---|
+| `authPriv` | required (not `none`) | required (not `none`) |
+| `authNoPriv` | required (not `none`) | must be `none` |
+| `noAuthNoPriv` | must be `none` | must be `none` |
+
+A mismatch is rejected with an error naming the option; nothing is sent to the
+switch.
 
 ## Idempotency and passwords
 
 `show running-config` does not expose SNMPv3 authentication or privacy
 passwords in readable form, so the module cannot tell whether a password
-changed. It compares the parts it can read: name, group, version and protocol
+changed. It compares the parts it can read: name, group, security level and protocol
 types.
 
 - `update_password: on_create` (default) leaves an existing user alone when
@@ -121,8 +128,8 @@ types.
 - `update_password: always` re-sends the user command every run. Use it to
   rotate a password.
 
-If an existing user's group, version or protocols differ, the module removes
-the old user and creates the new one.
+If an existing user's group, security level or protocols differ, the module
+removes the old user and creates the new one.
 
 Passwords are passed with `no_log`, are never written to `cmd`, `steps` or
 logs, and are replaced with `<redacted>` in returned commands.
@@ -146,7 +153,6 @@ state.
     users:
       - name: snmpuser
         group: snmpgroup
-        version: "3"
         auth_protocol: sha
         auth_password: "{{ vault_new_auth_password }}"
         priv_protocol: des

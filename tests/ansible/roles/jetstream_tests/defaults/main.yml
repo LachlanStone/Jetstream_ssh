@@ -124,6 +124,10 @@ test_snmp_group: "ts_snmpgroup"
 test_snmp_user: "ts_snmpuser"
 test_snmp_auth_password: "TestAuth123!"
 test_snmp_priv_password: "TestPriv123!"
+# Group that must never exist: proves a user without a real group is rejected.
+test_snmp_missing_group: "ts_snmpabsentgroup"
+# Group declared authNoPriv: proves a user cannot ask for privacy there.
+test_snmp_level_group: "ts_snmplevelgroup"
 
 # ---------------------------------------------------------------------------
 # jetstream_acls fixtures

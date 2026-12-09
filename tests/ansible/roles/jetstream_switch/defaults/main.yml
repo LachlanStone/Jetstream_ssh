@@ -75,7 +75,6 @@ jetstream_snmp_groups:
 jetstream_snmp_users:
   - name: snmpuser
     group: snmpgroup
-    version: "3"
     auth_protocol: sha
     auth_password: AuthPass123
     priv_protocol: des

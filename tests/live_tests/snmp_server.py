@@ -80,7 +80,6 @@ GROUP = {
 USER = {
     "name": "snmpuser",
     "group": "snmpgroup",
-    "version": "3",
     "auth_protocol": "sha",
     "auth_password": "AuthPass123",
     "priv_protocol": "des",
@@ -88,6 +87,13 @@ USER = {
     "update_password": "on_create",
     "state": "present",
 }
+
+
+# The user command must carry the scope keyword and echo the group's
+# security model/level; the module used to send a compact form without them.
+EXPECTED_USER_COMMAND = (
+    'snmp-server user "snmpuser" local "snmpgroup" smode v3 slev authPriv'
+)
 
 
 def main(argv=None):
@@ -119,7 +125,20 @@ def main(argv=None):
         print(json.dumps(module._last_exit, indent=2))
         return exc.code or 0
 
-    print(json.dumps(module._last_exit, indent=2))
+    result = module._last_exit
+    print(json.dumps(result, indent=2))
+
+    if args.stop or module.check_mode:
+        return 0
+
+    command = result.get("cmd") or ""
+    if not command.startswith(EXPECTED_USER_COMMAND):
+        print(
+            "FAIL: last command was %r; expected it to start with %r"
+            % (command, EXPECTED_USER_COMMAND),
+            file=sys.stderr,
+        )
+        return 1
     return 0
 
 
