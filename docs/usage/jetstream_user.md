@@ -133,3 +133,12 @@ Connection and command failures from Netmiko are reported as the task's failure 
 - **Privilege only.** Only privilege is compared for existing users; status is parsed but not managed.
 - **`guest` is model-dependent.** Older JetStream models accept `admin` and `guest`; newer Omada/JetStream models accept `admin`, `operator`, `power_user`, and `user`. The switch rejects unsupported values and the module fails with the CLI error.
 - **Saving only on change.** `save_config` runs only when something changed.
+
+## Implementation
+
+- [send_command](../development/module_utils/send_command.md) — sends each CLI command
+- [collector](../development/module_utils/collector.md) — accumulates step results and builds the return value
+- [device](../development/module_utils/device.md) — Netmiko connection and timeout handling
+- [config_mode](../development/module_utils/config_mode.md) — CLI mode guards while entering config contexts
+
+Back: [docs index](../README.md)

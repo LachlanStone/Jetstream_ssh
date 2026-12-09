@@ -149,3 +149,12 @@ Any connection or command exception also fails the task with the exception text.
 - **Values aren't validated.** Server addresses, UTC offsets and hostnames are sent as given. The switch decides whether they are valid.
 - **Empty strings can't clear a setting.** An empty or omitted value is skipped.
 - **Saving is separate.** Changes go to the running config. Use `jetstream_save` to persist them.
+
+## Implementation
+
+- [send_command](../development/module_utils/send_command.md) — sends each CLI command
+- [collector](../development/module_utils/collector.md) — accumulates step results and builds the return value
+- [device](../development/module_utils/device.md) — Netmiko connection and timeout handling
+- [config_mode](../development/module_utils/config_mode.md) — CLI mode guards while entering config contexts
+
+Back: [docs index](../README.md)

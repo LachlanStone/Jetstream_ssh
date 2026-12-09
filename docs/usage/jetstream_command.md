@@ -129,3 +129,9 @@ Output is the same at every verbosity level.
 - **Each command is sent twice.** Avoid commands that are not safe to repeat, especially with `command_level: config`.
 - **`parsed` is a simple heuristic.** It only recognises ` - ` separated lines and will pick up any such line, including table rows.
 - **One bundled template.** Only `show system-info` has a TextFSM template.
+
+## Implementation
+
+- [device](../development/module_utils/device.md) — Netmiko connection and timeout handling
+
+Back: [docs index](../README.md)

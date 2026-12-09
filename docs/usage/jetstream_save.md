@@ -97,3 +97,11 @@ Any exception (SSH failure, authentication failure, read timeout, command error)
 - **Always reports a change on a real run.** There is no comparison between running and startup config; check mode reports `changed: false` and sends nothing.
 - **No verification.** The module does not check the switch output for success; it records `stdout` only.
 - **Command choice is firmware dependent.** If `write` fails on your switch, use the default.
+
+## Implementation
+
+- [send_command](../development/module_utils/send_command.md) — sends the save command
+- [collector](../development/module_utils/collector.md) — accumulates the step result and builds the return value
+- [device](../development/module_utils/device.md) — Netmiko connection and timeout handling
+
+Back: [docs index](../README.md)

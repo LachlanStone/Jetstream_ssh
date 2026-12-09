@@ -135,3 +135,13 @@ Connection failures and read timeouts also fail the task with the exception text
 - **Duplex, flow control and other port features are not managed.**
 - **Unrecognised switch speed tokens count as a difference**, so the speed command is sent again rather than assumed applied.
 - **Values are mostly sent as given.** The switch decides whether a description or VLAN combination is valid.
+
+## Implementation
+
+- [send_command](../development/module_utils/send_command.md) — sends each CLI command
+- [collector](../development/module_utils/collector.md) — accumulates step results and builds the return value
+- [device](../development/module_utils/device.md) — Netmiko connection and timeout handling
+- [config_mode](../development/module_utils/config_mode.md) — CLI mode guards while entering interface contexts
+- [interfaces](../development/module_utils/interfaces.md) — interface models, parsers, command builder and the idempotency diff
+
+Back: [docs index](../README.md)

@@ -147,3 +147,12 @@ Other failures (SSH, authentication, timeouts, a command the switch rejects) are
 - **`acls` is needed in practice.** The module builds the ACL from it before checking `state`, so omit it only if you accept a failure.
 - **Rules are slow.** Each rule is followed by a 5-second wait.
 - **Saving is separate.** Changes are made to the running config. Use `jetstream_save` to persist them.
+
+## Implementation
+
+- [send_command](../development/module_utils/send_command.md) — sends each CLI command
+- [collector](../development/module_utils/collector.md) — accumulates step results and builds the return value
+- [device](../development/module_utils/device.md) — Netmiko connection and timeout handling
+- [acls](../development/module_utils/acls.md) — `ACL`/`ACLRule` models, ACL parsers and the protocol name table
+
+Back: [docs index](../README.md)
