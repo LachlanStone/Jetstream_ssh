@@ -2,6 +2,11 @@
 
 The version below is kept in sync with [`galaxy.yml`](galaxy.yml).
 
+## 1.4.1
+
+- Add `docs/diagrams/plugins_dependency_graph.drawio`, a combined draw.io dependency graph covering every plugin. All eight Ansible modules and all 18 `module_utils` files appear as labelled nodes, grouped into a shared-core cluster and per-domain clusters for ACLs, interfaces, SNMP server and VLANs.
+- Document the 42 real Python imports between plugins as arrows: modules to shared helpers (`device`, `collector`, `send_command`, `config_mode`) and to their domain-specific parsers/builders, plus helper-to-helper dependencies. External libraries and archive/test code are excluded, so the graph is a source-verified overview of how the collection is wired together.
+
 ## 1.4.0
 
 - Add `jetstream_snmp_server` module: start/stop the SNMP server with `snmp-server` / `no snmp-server`, and manage SNMP groups and users (including SNMPv3 auth/priv), with running-config idempotency, check mode, password redaction and optional save.
