@@ -305,7 +305,13 @@ def read_running_config(net_connect):
         return {}
 
     try:
-        output = send_command(net_connect, cmd="show running-config", retries=1)
+        output = send_command(
+            net_connect,
+            cmd="show running-config",
+            retries=3,
+            read_timeout=60,
+            retry_on_empty=True,
+        )
     except Exception:  # pragma: no cover - defensive; switch may reject the command
         logger.info("Unable to read running-config; applying desired config.")
         return {}

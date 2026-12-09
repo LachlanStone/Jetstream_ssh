@@ -17,6 +17,7 @@ def send_command(
     retries=0,
     read_timeout=30,
     mode_aware=False,
+    retry_on_empty=False,
 ):
     """Run *cmd* and return stripped device output.
 
@@ -46,9 +47,13 @@ def send_command(
         expect_string (str): Regex of the prompt to wait for. Defaults to the
             current prompt; pass it when the command changes the prompt
             (e.g. entering ``interface ...`` sub-mode).
-        retries (int): Extra attempts after a ``ReadTimeout``. Defaults to 0.
+        retries (int): Extra attempts after a ``ReadTimeout`` (or empty output
+            when ``retry_on_empty=True``). Defaults to 0.
         read_timeout (int): Seconds to wait for the expected prompt.
         mode_aware (bool): Compare prompts across retries. Defaults to False.
+        retry_on_empty (bool): Retry when the device returns empty or
+            whitespace-only output. Only use for read-only commands such as
+            ``show running-config``. Defaults to False.
 
     Returns:
         str: Command output with prompt and command echo stripped.
@@ -63,7 +68,7 @@ def send_command(
 
     for attempt in range(attempts):
         try:
-            return net_connect.send_command(
+            output = net_connect.send_command(
                 cmd,
                 delay_factor=2.0,
                 read_timeout=read_timeout,
@@ -71,6 +76,12 @@ def send_command(
                 strip_command=True,
                 expect_string=escape_prompt,
             )
+            if retry_on_empty and (not output or not output.strip()):
+                if attempt < attempts - 1:
+                    net_connect.clear_buffer()
+                    time.sleep(1)
+                    continue
+            return output
         except ReadTimeout as exc:
             if attempt == attempts - 1:
                 raise

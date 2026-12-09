@@ -104,7 +104,13 @@ def get_current_vlans(net_connect):
             exists, so an empty result means the read failed; applying changes
             from an unknown state would not be safe.
     """
-    output = send_command(net_connect, cmd="show running-config", retries=1)
+    output = send_command(
+        net_connect,
+        cmd="show running-config",
+        retries=3,
+        read_timeout=60,
+        retry_on_empty=True,
+    )
     vlans = parse_running_config_vlans(output)
     if not vlans:
         raise RuntimeError(

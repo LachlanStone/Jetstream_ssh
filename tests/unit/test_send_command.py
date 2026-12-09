@@ -155,6 +155,40 @@ class TestSendCommand(unittest.TestCase):
 
         self.assertEqual(conn.send_command.call_count, 1)
 
+    def test_retry_on_empty_retries_and_succeeds(self):
+        conn = mock.MagicMock()
+        conn.find_prompt.return_value = "switch#"
+        conn.send_command.side_effect = ["", "   \n", "vlan 1\n"]
+
+        with mock.patch("plugins.module_utils.send_command.time.sleep"):
+            output = send_command(
+                conn,
+                "show running-config",
+                retries=3,
+                retry_on_empty=True,
+            )
+
+        self.assertEqual(output, "vlan 1\n")
+        self.assertEqual(conn.send_command.call_count, 3)
+        self.assertEqual(conn.clear_buffer.call_count, 2)
+
+    def test_retry_on_empty_returns_empty_when_retries_exhausted(self):
+        conn = mock.MagicMock()
+        conn.find_prompt.return_value = "switch#"
+        conn.send_command.side_effect = ["", ""]
+
+        with mock.patch("plugins.module_utils.send_command.time.sleep"):
+            output = send_command(
+                conn,
+                "show running-config",
+                retries=1,
+                retry_on_empty=True,
+            )
+
+        self.assertEqual(output, "")
+        self.assertEqual(conn.send_command.call_count, 2)
+        conn.clear_buffer.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()
