@@ -23,7 +23,7 @@ RUNNING_CONFIG_SAMPLE = """
 hostname "switch-01"
 !
 snmp-server
-snmp-server group "snmpgroup" smode v3 slev authPriv read readview write writeview notify notifyview
+snmp-server group "snmpgroup" smode v3 slev authPriv read "readview" write "writeview" notify "notifyview"
 snmp-server user "snmpuser" local "snmpgroup" smode v3 slev authPriv cmode SHA emode DES
 !
 interface vlan 1
@@ -144,13 +144,13 @@ class TestSnmpGroupBuilder:
     def test_build_exact_group_command(self):
         assert build_group_command(GROUP) == (
             'snmp-server group "snmpgroup" smode v3 slev authPriv '
-            "read readview write writeview notify notifyview"
+            'read "readview" write "writeview" notify "notifyview"'
         )
 
     def test_group_absent_from_empty_config(self):
         assert build_group_delta(GROUP, current_groups=[]) == [
             'snmp-server group "snmpgroup" smode v3 slev authPriv '
-            "read readview write writeview notify notifyview"
+            'read "readview" write "writeview" notify "notifyview"'
         ]
 
     def test_group_already_in_sync(self):
@@ -164,7 +164,10 @@ class TestSnmpGroupBuilder:
         }
         assert build_group_delta(GROUP, current_groups=[current]) is None
 
-    def test_group_view_change_reapplies(self):
+    def test_group_view_change_replaces_group(self):
+        # The switch keys a group on name/model/level and carries the views in
+        # the create command, so a second create fails with "This group
+        # already exists." Any change has to delete the group first.
         current = {
             "name": "snmpgroup",
             "security_model": "v3",
@@ -174,7 +177,10 @@ class TestSnmpGroupBuilder:
             "notify_view": "notifyview",
         }
         commands = build_group_delta(GROUP, current_groups=[current])
-        assert commands == [build_group_command(GROUP)]
+        assert commands == [
+            'no snmp-server group "snmpgroup" smode v3 slev authPriv',
+            build_group_command(GROUP),
+        ]
 
     def test_group_security_change_replaces_group(self):
         current = {
@@ -512,3 +518,25 @@ class TestSnmpServerModule:
         ):
             with pytest.raises(ValueError, match="Switch rejected SNMP command"):
                 mod.run_module(module)
+
+    @pytest.mark.parametrize(
+        "output",
+        [
+            "Operation failed. This group already exists.",
+            "Operation failed.",
+            "The group name include illegal character or string length out of "
+            "range.",
+            "Invalid input detected at '^' marker.",
+            "Error: Bad command",
+        ],
+    )
+    def test_rejection_phrasings_are_detected(self, output):
+        # The switch answers a rejected config command in plain prompt output,
+        # so a miss here means silent success on an unchanged switch.
+        with pytest.raises(ValueError, match="Switch rejected SNMP command"):
+            mod._raise_on_cli_error(output)
+
+    def test_accepted_output_does_not_raise(self):
+        mod._raise_on_cli_error("")
+        mod._raise_on_cli_error("Configuring...done.")
+        mod._raise_on_cli_error("\x1b[1msnmp-server group \"g\" smode v3\x1b[0m")

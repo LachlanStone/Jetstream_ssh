@@ -37,7 +37,7 @@ This emits the equivalent of:
 ```text
 configure
 snmp-server
-snmp-server group "snmpgroup" smode v3 slev authPriv read readview write writeview notify notifyview
+snmp-server group "snmpgroup" smode v3 slev authPriv read "readview" write "writeview" notify "notifyview"
 snmp-server user "snmpuser" local "snmpgroup" smode v3 slev authPriv cmode SHA cpwd <auth-password> emode DES epwd <priv-password>
 exit
 ```
