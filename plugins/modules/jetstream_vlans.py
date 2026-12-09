@@ -114,9 +114,18 @@ check_mode:
   returned: always
   type: bool
 cmd:
-  description: Last command sent to the switch.
+  description: Last command recorded by the collector; usually the final exit, empty in check mode.
   returned: always
   type: str
+current_state:
+  description: Name of the last step recorded by the collector, when any.
+  returned: always
+  type: str
+commands_sent:
+  description: Commands sent during the run.
+  returned: when verbosity is at least 4
+  type: list
+  elements: str
 steps:
   description: Per-VLAN step results; more detail is returned at higher Ansible verbosity.
   returned: always
@@ -125,6 +134,7 @@ steps:
 """
 
 import logging
+import re
 import traceback
 
 from ansible.module_utils.basic import AnsibleModule
@@ -154,27 +164,20 @@ from ansible_collections.lachlanstone.jetstream.plugins.module_utils.device impo
 
 
 # ---------------------------------------------------------------------------
-# Logging — same pattern as jetstream_system.py
+# Logging
 # ---------------------------------------------------------------------------
 logger = logging.getLogger(name="netmiko")
-logger.setLevel(level=logging.DEBUG)
-logger.propagate = False
-formatter = logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
-logging_enabled = True
-if logging_enabled and not logger.handlers:
-    stream_handler = logging.StreamHandler()
-    stream_handler.setLevel(level=logging.INFO)
-    stream_handler.setFormatter(fmt=formatter)
-    logger.addHandler(hdlr=stream_handler)
 
 
 # ---------------------------------------------------------------------------
 # Core logic
 # ---------------------------------------------------------------------------
 
-# Entering `vlan ...` / `interface vlan ...` changes the prompt from (config)#
-# to (config-vlan)# / (config-if)#; match all of them.
-_CONFIG_PROMPT = CONFIG_PROMPT
+# CONFIG_PROMPT matches (config)#, (config-vlan)# and (config-if)# alike.
+_CLI_ERROR = re.compile(
+    r"^\s*%?\s*(?:error\b|invalid input\b|incomplete command\b)",
+    re.IGNORECASE | re.MULTILINE,
+)
 
 
 def configure_vlan(net_connect, vlan, collector, check_mode, current=None):
@@ -238,12 +241,16 @@ def configure_vlan(net_connect, vlan, collector, check_mode, current=None):
             output = send_command(
                 net_connect,
                 cmd,
-                expect_string=_CONFIG_PROMPT,
+                expect_string=CONFIG_PROMPT,
                 retries=1,
                 mode_aware=True,
             )
         stdout_parts.append(f"# {cmd}\n{output}".strip())
         logger.info("Sent: %s | Output: %s", cmd, output.strip())
+        if _CLI_ERROR.search(output):
+            raise RuntimeError(
+                f"VLAN {vlan_id}: command {cmd!r} failed: {output.strip()}"
+            )
 
         # Context-entering commands must actually change the CLI mode.
         if cmd.startswith("interface vlan "):
@@ -282,6 +289,11 @@ def run_module(module):
         result = collector.return_info()
         module.exit_json(**result)
         return
+
+    # The builder is the single source of truth for VLAN constraints. Validate
+    # every desired VLAN before connecting so invalid input fails early.
+    for vlan in vlans:
+        build_vlan_commands(vlan)
 
     with ConnectHandler(**device) as net_connect:
         net_connect.enable()
@@ -327,6 +339,7 @@ def main():
                     "subnet_mask": {"type": "str", "required": False, "default": None},
                     "ip_dhcp": {"type": "bool", "required": False, "default": False},
                 },
+                "required_together": [("ip_address", "subnet_mask")],
             },
         },
         supports_check_mode=True,

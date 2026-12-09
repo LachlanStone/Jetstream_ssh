@@ -215,6 +215,54 @@ class TestJetstreamVlans(unittest.TestCase):
         self.assertEqual(step["commands"], ["vlan 10", "name Servers", "exit"])
         self.assertEqual(fake_conn.send_command_timing.call_count, 1)
 
+    def test_switch_errors_stop_configuration(self):
+        for error in ("Error: Bad command", "% Invalid input", "Incomplete command"):
+            with self.subTest(error=error):
+                collector = ResultCollector()
+                collector.set_basic_info(switch="192.0.2.10", check_mode=False)
+                conn = mock.MagicMock()
+                conn.send_command_timing.return_value = ""
+                conn.find_prompt.side_effect = [
+                    "switch(config)#",
+                    "switch(config-vlan)#",
+                ]
+                vlan = {"vlan_id": 10, "name": "Servers"}
+                with mock.patch(
+                    "plugins.modules.jetstream_vlans.send_command",
+                    side_effect=["", error],
+                ):
+                    with self.assertRaisesRegex(RuntimeError, "VLAN 10.*name Servers") as raised:
+                        configure_vlan(conn, vlan, collector, check_mode=False)
+                self.assertIn(error, str(raised.exception))
+                self.assertEqual(collector._steps, [])
+
+    def test_run_module_rejects_invalid_vlan_before_connecting(self):
+        fake_module = mock.MagicMock()
+        fake_module.params = {
+            "host": "192.0.2.10",
+            "port": 22,
+            "username": "admin",
+            "password": "pw",
+            "enable_password": "",
+            "read_timeout": None,
+            "vlans": [{
+                "vlan_id": 10,
+                "name": "Servers",
+                "ip_address": "192.168.10.1",
+                "subnet_mask": "255.255.255.0",
+                "ip_dhcp": True,
+            }],
+        }
+        fake_module.check_mode = False
+        fake_module._verbosity = 0
+
+        with mock.patch("plugins.modules.jetstream_vlans.ConnectHandler") as connect:
+            with self.assertRaisesRegex(ValueError, "mutually exclusive"):
+                run_module(fake_module)
+
+        connect.assert_not_called()
+        fake_module.exit_json.assert_not_called()
+
     def test_run_module_empty_vlans(self):
         fake_module = mock.MagicMock()
         fake_module.params = {
