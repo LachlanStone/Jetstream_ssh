@@ -24,7 +24,7 @@ hostname "switch-01"
 !
 snmp-server
 snmp-server group "snmpgroup" smode v3 slev authPriv read readview write writeview notify notifyview
-snmp-server user "snmpuser" "snmpgroup" 3 auth sha AuthPass123 priv des PrivPass123
+snmp-server user "snmpuser" local "snmpgroup" smode v3 slev authPriv cmode SHA emode DES
 !
 interface vlan 1
  ip address 10.10.10.10 255.255.255.0
@@ -53,7 +53,6 @@ GROUP = {
 USER = {
     "name": "snmpuser",
     "group": "snmpgroup",
-    "version": "3",
     "auth_protocol": "sha",
     "auth_password": "AuthPass123",
     "priv_protocol": "des",
@@ -82,7 +81,8 @@ class TestSnmpParser:
             {
                 "name": "snmpuser",
                 "group": "snmpgroup",
-                "version": "3",
+                "version": "v3",
+                "security_level": "authPriv",
                 "auth_protocol": "sha",
                 "priv_protocol": "des",
             }
@@ -103,7 +103,7 @@ class TestSnmpParser:
     def test_parses_unquoted_names(self):
         sample = (
             "snmp-server group snmpgroup smode v3 slev authPriv\n"
-            "snmp-server user snmpuser snmpgroup 3 auth sha pass priv des pass2\n"
+            "snmp-server user snmpuser local snmpgroup smode v3 slev authPriv\n"
         )
         parsed = parse_running_config_snmp(sample)
 
@@ -122,8 +122,15 @@ class TestSnmpParser:
         assert user["name"] == "admin"
         assert user["group"] == "group2"
         assert user["version"] == "v3"
-        assert user["auth_protocol"] == "MD5"
-        assert user["priv_protocol"] == "DES"
+        assert user["auth_protocol"] == "md5"
+        assert user["priv_protocol"] == "des"
+
+    def test_maps_aes_128_to_aes(self):
+        sample = (
+            'snmp-server user "u" local "g" smode v3 slev authPriv '
+            "cmode SHA cpwd 1 emode AES-128 epwd 2\n"
+        )
+        assert parse_running_config_snmp(sample)["users"][0]["priv_protocol"] == "aes"
 
     def test_empty_output(self):
         assert parse_running_config_snmp("") == {
@@ -214,23 +221,31 @@ class TestSnmpGroupBuilder:
 
 class TestSnmpUserBuilder:
     def test_build_exact_user_command(self):
-        assert build_user_command(USER) == (
-            'snmp-server user "snmpuser" "snmpgroup" 3 '
-            "auth sha AuthPass123 priv des PrivPass123"
+        assert build_user_command(USER, GROUP) == (
+            'snmp-server user "snmpuser" local "snmpgroup" smode v3 '
+            "slev authPriv cmode SHA cpwd AuthPass123 emode DES epwd PrivPass123"
+        )
+
+    def test_smode_and_slev_come_from_the_group(self):
+        group = dict(GROUP, security_level="authNoPriv")
+        target = dict(USER, priv_protocol="none", priv_password=None)
+        assert build_user_command(target, group) == (
+            'snmp-server user "snmpuser" local "snmpgroup" smode v3 '
+            "slev authNoPriv cmode SHA cpwd AuthPass123 emode none"
         )
 
     def test_redacted_user_command_hides_passwords(self):
-        redacted = redact_user_command(USER)
+        redacted = redact_user_command(USER, GROUP)
         assert "AuthPass123" not in redacted
         assert "PrivPass123" not in redacted
         assert redacted == (
-            'snmp-server user "snmpuser" "snmpgroup" 3 '
-            "auth sha <redacted> priv des <redacted>"
+            'snmp-server user "snmpuser" local "snmpgroup" smode v3 '
+            "slev authPriv cmode SHA cpwd <redacted> emode DES epwd <redacted>"
         )
 
     def test_new_user_delta_has_redacted_copy(self):
-        commands = build_user_delta(USER, current_users=[])
-        assert commands[0]["command"] == build_user_command(USER)
+        commands = build_user_delta(USER, [], [GROUP])
+        assert commands[0]["command"] == build_user_command(USER, GROUP)
         assert "AuthPass123" not in commands[0]["redacted"]
         assert "PrivPass123" not in commands[0]["redacted"]
 
@@ -238,76 +253,118 @@ class TestSnmpUserBuilder:
         current = {
             "name": "snmpuser",
             "group": "snmpgroup",
-            "version": "3",
+            "version": "v3",
+            "security_level": "authPriv",
             "auth_protocol": "sha",
             "priv_protocol": "des",
         }
-        assert build_user_delta(USER, current_users=[current]) is None
+        assert build_user_delta(USER, [current], [GROUP]) is None
+
+    def test_group_resolved_from_running_config(self):
+        commands = build_user_delta(USER, [], [], [GROUP])
+        assert commands[0]["command"] == build_user_command(USER, GROUP)
+
+    def test_group_change_recreates_user(self):
+        current = {
+            "name": "snmpuser",
+            "group": "oldgroup",
+            "version": "v3",
+            "security_level": "authPriv",
+            "auth_protocol": "sha",
+            "priv_protocol": "des",
+        }
+        commands = build_user_delta(USER, [current], [GROUP])
+        assert commands[0]["command"] == 'no snmp-server user "snmpuser"'
+        assert commands[1]["command"] == build_user_command(USER, GROUP)
+
+    def test_unknown_group_fails(self):
+        target = dict(USER, group="ghostgroup")
+        with pytest.raises(ValueError, match="does not exist on the switch"):
+            build_user_delta(target, [], [GROUP])
 
     def test_update_password_always_reapplies(self):
         current = {
             "name": "snmpuser",
             "group": "snmpgroup",
-            "version": "3",
+            "version": "v3",
+            "security_level": "authPriv",
             "auth_protocol": "sha",
             "priv_protocol": "des",
         }
         target = dict(USER, update_password="always")
-        commands = build_user_delta(target, current_users=[current])
+        commands = build_user_delta(target, [current], [GROUP])
         assert len(commands) == 1
-        assert commands[0]["command"] == build_user_command(target)
+        assert commands[0]["command"] == build_user_command(target, GROUP)
 
     def test_user_protocol_change_recreates(self):
         current = {
             "name": "snmpuser",
             "group": "snmpgroup",
-            "version": "3",
+            "version": "v3",
+            "security_level": "authPriv",
             "auth_protocol": "md5",
             "priv_protocol": "des",
         }
-        commands = build_user_delta(USER, current_users=[current])
+        commands = build_user_delta(USER, [current], [GROUP])
         assert commands[0]["command"] == 'no snmp-server user "snmpuser"'
-        assert commands[1]["command"] == build_user_command(USER)
+        assert commands[1]["command"] == build_user_command(USER, GROUP)
 
     def test_absent_user_removes_existing(self):
-        current = {"name": "snmpuser", "group": "snmpgroup", "version": "3"}
+        current = {"name": "snmpuser", "group": "snmpgroup", "version": "v3"}
         target = dict(USER, state="absent")
-        assert build_user_delta(target, current_users=[current]) == [
+        assert build_user_delta(target, [current]) == [
             {
                 "command": build_user_delete_command(current),
                 "redacted": build_user_delete_command(current),
             }
         ]
 
+    def test_absent_user_needs_no_group(self):
+        current = {"name": "snmpuser", "group": "snmpgroup", "version": "v3"}
+        target = dict(USER, state="absent", group="ghostgroup")
+        assert build_user_delta(target, [current]) is not None
+
     def test_absent_missing_user_is_idempotent(self):
         target = dict(USER, state="absent")
-        assert build_user_delta(target, current_users=[]) is None
+        assert build_user_delta(target, []) is None
 
-    def test_v1_user_has_no_auth(self):
+    def test_v1_group_user_emits_smode_v1(self):
+        group = dict(GROUP, security_model="v1", security_level="noAuthNoPriv")
         target = {
             "name": "legacy",
             "group": "snmpgroup",
-            "version": "1",
+            "auth_protocol": "none",
+            "priv_protocol": "none",
             "state": "present",
         }
-        assert build_user_command(target) == (
-            'snmp-server user "legacy" "snmpgroup" 1'
+        assert build_user_command(target, group) == (
+            'snmp-server user "legacy" local "snmpgroup" smode v1 slev noAuthNoPriv'
         )
 
     def test_v3_missing_auth_password_rejected(self):
         target = dict(USER, auth_password=None)
         with pytest.raises(ValueError, match="auth_password is required"):
-            build_user_command(target)
+            build_user_command(target, GROUP)
 
     def test_v3_missing_priv_password_rejected(self):
         target = dict(USER, priv_password=None)
         with pytest.raises(ValueError, match="priv_password is required"):
-            build_user_command(target)
+            build_user_command(target, GROUP)
 
-    def test_privacy_without_auth_rejected(self):
+    def test_auth_required_for_authpriv_group(self):
         target = dict(USER, auth_protocol="none", auth_password=None)
-        with pytest.raises(ValueError, match="privacy requires"):
-            build_user_command(target)
+        with pytest.raises(ValueError, match="auth_protocol is required"):
+            build_user_command(target, GROUP)
+
+    def test_priv_rejected_for_authnopriv_group(self):
+        group = dict(GROUP, security_level="authNoPriv")
+        with pytest.raises(ValueError, match="priv_protocol must be 'none'"):
+            build_user_command(USER, group)
+
+    def test_protocols_rejected_for_noauthnopriv_group(self):
+        group = dict(GROUP, security_level="noAuthNoPriv")
+        with pytest.raises(ValueError, match="noAuthNoPriv"):
+            build_user_command(USER, group)
 
 
 class TestSnmpServerModule:

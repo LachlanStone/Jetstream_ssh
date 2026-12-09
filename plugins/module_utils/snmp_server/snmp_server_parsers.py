@@ -31,6 +31,9 @@ _USER_KEYS = {
 
 _USER_KEYWORDS = set(_USER_KEYS) | {"local", "remote"}
 
+# The running config may spell a value the long way round.
+_PROTOCOL_ALIASES = {"aes-128": "aes", "aes128": "aes"}
+
 
 def tokenize(line):
     """Split a CLI line into tokens, keeping quoted strings intact."""
@@ -61,14 +64,13 @@ def _parse_group(tokens):
 def _parse_user(tokens):
     """Parse ``snmp-server user`` tokens into a dict, or None.
 
-    Supports the compact form used by current Omada firmware::
-
-        snmp-server user "snmpuser" "snmpgroup" 3 auth sha ... priv des ...
-
-    and the older long form::
+    The keyword form the switch accepts and reports::
 
         snmp-server user admin local group2 smode v3 slev authPriv \
             cmode MD5 cpwd 11111 emode DES epwd 22222
+
+    Some firmware also renders a compact form with a positional version and
+    ``auth``/``priv`` pairs, which is still parsed here.
     """
     if len(tokens) < 5:
         return None
@@ -109,6 +111,11 @@ def _parse_user(tokens):
             index += 2
             continue
         index += 1
+
+    for field in ("auth_protocol", "priv_protocol"):
+        if field in user:
+            value = str(user[field]).lower()
+            user[field] = _PROTOCOL_ALIASES.get(value, value)
 
     return user
 

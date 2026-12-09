@@ -101,14 +101,13 @@ options:
         type: str
         required: true
       group:
-        description: Group the user belongs to.
+        description:
+          - Group the user belongs to.
+          - The group's C(security_model) and C(security_level) are applied to
+            the user, so it must be declared in C(groups) or already exist on
+            the switch; otherwise the module fails.
         type: str
         required: true
-      version:
-        description: SNMP version (C(1), C(2c) or C(3)).
-        type: str
-        choices: ["1", "2c", "3"]
-        default: "3"
       auth_protocol:
         description:
           - Authentication protocol for SNMPv3.
@@ -132,7 +131,7 @@ options:
       update_password:
         description:
           - C(on_create) only creates a user that is missing or structurally
-            different (group, version or protocols).
+            different (group, security level or protocols).
           - C(always) re-sends the user command on every run. Use this to
             rotate a password, because passwords are not readable from
             C(show running-config).
@@ -171,7 +170,6 @@ EXAMPLES = r"""
     users:
       - name: snmpuser
         group: snmpgroup
-        version: "3"
         auth_protocol: sha
         auth_password: "{{ vault_snmp_auth_password }}"
         priv_protocol: des
@@ -360,13 +358,17 @@ def configure_group(
 
 
 def configure_user(
-    net_connect, user, current_users, collector, check_mode=False
+    net_connect, user, current_users, groups, current_groups, collector, check_mode=False
 ):
     """Create or remove one SNMP user."""
     name = user.get("name")
     step_name = f"configure_snmp_user:{name}"
     commands = build_user_delta(
-        user, current_users, update_password=user.get("update_password", "on_create")
+        user,
+        current_users,
+        groups,
+        current_groups,
+        update_password=user.get("update_password", "on_create"),
     )
 
     if commands is None:
@@ -428,6 +430,8 @@ def run_module(module):
                     net_connect,
                     user,
                     (current or {}).get("users", []),
+                    groups,
+                    (current or {}).get("groups", []),
                     collector,
                     module.check_mode,
                 )
@@ -454,7 +458,13 @@ def run_module(module):
             for user in users:
                 current_users = (current or {}).get("users", [])
                 configure_user(
-                    net_connect, user, current_users, collector, module.check_mode
+                    net_connect,
+                    user,
+                    current_users,
+                    groups,
+                    (current or {}).get("groups", []),
+                    collector,
+                    module.check_mode,
                 )
 
         if module.params.get("save_config") and collector.changed and not module.check_mode:
@@ -530,12 +540,6 @@ def main():
                 "options": {
                     "name": {"type": "str", "required": True},
                     "group": {"type": "str", "required": True},
-                    "version": {
-                        "type": "str",
-                        "required": False,
-                        "default": "3",
-                        "choices": ["1", "2c", "3"],
-                    },
                     "auth_protocol": {
                         "type": "str",
                         "required": False,

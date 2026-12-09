@@ -67,6 +67,8 @@ Key defaults to review before first run:
 | `test_vlans` | IDs 910–930 | VLANs created during tests |
 | `test_acl_ids.*` | 1901–1905, 1999 | ACL IDs used — must not exist in production config |
 | `test_users.*` | `ts_admin`, `ts_guest` etc. | Usernames created — prefixed `ts_` to avoid collision |
+| `test_snmp_group` / `test_snmp_user` | `ts_snmpgroup` / `ts_snmpuser` | SNMP group and user. The user inherits `smode`/`slev` from the group |
+| `test_snmp_level_group` | `ts_snmplevelgroup` | `authNoPriv` group used by the level-mismatch test; removed on teardown |
 
 ---
 
@@ -137,12 +139,13 @@ ansible-playbook test_jetstream_role.yml --tags jetstream_acls -vvv
 
 | Tag | Runs |
 |---|---|
-| `all_modules` | All 7 module test files |
+| `all_modules` | Every module test file |
 | `jetstream_command` | `command.yml` |
 | `jetstream_system` | `system.yml` |
 | `jetstream_vlans` | `vlans.yml` |
 | `jetstream_interfaces` | `interfaces.yml` |
 | `jetstream_user` | `user.yml` |
+| `jetstream_snmp_server` | `snmp_server.yml` |
 | `jetstream_acls` | `acls.yml` |
 | `jetstream_save` | `save.yml` |
 
@@ -169,6 +172,9 @@ ansible-playbook test_jetstream_role.yml --tags jetstream_acls -vvv
 
 **user.yml**
 `user_priv_admin`, `user_priv_guest`, `user_priv_operator`, `user_priv_power`, `user_priv_user`, `user_on_create`, `user_always`, `user_security`, `user_bulk`, `user_both`, `user_save_config`, `user_check_mode`, `user_absent`, `user_teardown`
+
+**snmp_server.yml**
+`snmp_present`, `snmp_idempotent`, `snmp_rotate`, `snmp_check_mode`, `snmp_absent`, `bad_data`
 
 **acls.yml**
 `acls_setup`, `acls_present`, `acls_tcp`, `acls_idempotent`, `acls_ip_type`, `acls_protocols`, `acls_misc_protocols`, `acls_dport_mask`, `acls_dport_nomask`, `acls_icmp_dport`, `acls_update`, `acls_unbind`, `acls_check_mode`, `acls_teardown`
@@ -223,6 +229,27 @@ ansible-playbook test_jetstream_role.yml --tags jetstream_acls -vvv
 Happy-path assertions accept idempotent `changed: false` results. Dedicated idempotency and check-mode assertions still require their documented `changed` values.
 
 ---
+
+### `jetstream_snmp_server` (22 tasks, 11 assertions)
+
+| Test | Tag |
+|---|---|
+| Enable server + v3 `authPriv` group + user | `snmp_present` |
+| Assert command carries `local`, `smode v3 slev authPriv` and the group name | `snmp_present` |
+| Re-run identical config → `changed: false` | `snmp_idempotent` |
+| `update_password: always` → command re-sent | `snmp_rotate` |
+| Check mode — predicts the change, sends nothing | `snmp_check_mode` |
+| Remove users, groups and the server in one task (per-entry `state: absent`), order and `save_config` asserted | `snmp_absent` |
+| Re-run removal → `changed: false` | `snmp_absent` |
+| **[bad]** User name > 16 characters → fail | `bad_data` |
+| **[bad]** Missing `auth_password` → fail | `bad_data` |
+| **[bad]** Invalid `auth_protocol` choice → fail | `bad_data` |
+| **[bad]** User references an undeclared, absent group → fail before sending | `bad_data` |
+| **[bad]** `priv_protocol` in an `authNoPriv` group → fail | `bad_data` |
+
+A user's `smode`/`slev` are inherited from its group, so the module fails when
+the group is neither declared in `groups:` nor present on the switch. The
+bad-data section runs before the group teardown for that reason.
 
 ### `jetstream_vlans` (22 tasks, 11 assertions)
 
@@ -405,3 +432,4 @@ For bad data tests:
 - ACL tests use IDs 1901–1905 and 1999. These must not exist in your production configuration before running.
 - User tests prefix all names with `ts_` and tear down on completion. The teardown uses `ignore_errors: true` so a partially completed run still cleans up what it can.
 - The `jetstream_command` module does not support check mode and does not return `msg`/`switch`/`changed` in the standard shape — it returns a `commands[]` list.
+- SNMP tests leave nothing behind: the group and user are removed before the server is disabled, and the `authNoPriv` group used by the level-mismatch test is torn down as well.

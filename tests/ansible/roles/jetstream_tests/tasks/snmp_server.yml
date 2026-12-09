@@ -2,8 +2,9 @@
 # =============================================================================
 # MODULE: jetstream_snmp_server
 # Tests: enable server, create group/user, idempotency, password rotation,
-#        check_mode, remove user/group, disable server
-# Bad data: user name > 16 chars, missing auth password, invalid protocol
+#        check_mode, full removal (users, groups, server, save), removal idempotency
+# Bad data: user name > 16 chars, missing auth password, invalid protocol,
+#           user with an undeclared/absent group, privacy in authNoPriv group
 # =============================================================================
 
 # ---------------------------------------------------------------------------
@@ -29,7 +30,6 @@
     users:
       - name: "{{ test_snmp_user }}"
         group: "{{ test_snmp_group }}"
-        version: "3"
         auth_protocol: sha
         auth_password: "{{ test_snmp_auth_password }}"
         priv_protocol: des
@@ -44,6 +44,9 @@
       - snmp_present.changed | bool
       - snmp_present.cmd is not search(test_snmp_auth_password)
       - snmp_present.cmd is not search(test_snmp_priv_password)
+      - snmp_present.cmd is search("local")
+      - snmp_present.cmd is search("smode v3 slev authPriv")
+      - snmp_present.cmd is search(test_snmp_group)
     fail_msg: "snmp_present failed: {{ snmp_present.msg | default('no msg') }}"
   tags: [jetstream_snmp_server, snmp_present, never]
 
@@ -68,7 +71,6 @@
     users:
       - name: "{{ test_snmp_user }}"
         group: "{{ test_snmp_group }}"
-        version: "3"
         auth_protocol: sha
         auth_password: "{{ test_snmp_auth_password }}"
         priv_protocol: des
@@ -99,7 +101,6 @@
     users:
       - name: "{{ test_snmp_user }}"
         group: "{{ test_snmp_group }}"
-        version: "3"
         auth_protocol: sha
         auth_password: "RotatedAuth123!"
         priv_protocol: des
@@ -143,58 +144,6 @@
   tags: [jetstream_snmp_server, snmp_check_mode, never]
 
 # ---------------------------------------------------------------------------
-# REMOVE USER, GROUP AND DISABLE SERVER
-# ---------------------------------------------------------------------------
-
-- name: "[snmp_server] Remove test user and group"
-  lachlanstone.jetstream.jetstream_snmp_server:
-    host: "{{ test_host }}"
-    port: "{{ test_port }}"
-    username: "{{ test_username }}"
-    password: "{{ test_password }}"
-    enable_password: "{{ test_enable_password }}"
-    read_timeout: "{{ test_read_timeout }}"
-    users:
-      - name: "{{ test_snmp_user }}"
-        group: "{{ test_snmp_group }}"
-        state: absent
-    groups:
-      - name: "{{ test_snmp_group }}"
-        security_model: v3
-        security_level: authPriv
-        state: absent
-  register: snmp_absent_entries
-  tags: [jetstream_snmp_server, snmp_absent_entries, never]
-
-- name: "[snmp_server] Assert user and group removal succeeded"
-  ansible.builtin.assert:
-    that:
-      - snmp_absent_entries is not failed
-    fail_msg: "snmp_absent_entries failed: {{ snmp_absent_entries.msg | default('no msg') }}"
-  tags: [jetstream_snmp_server, snmp_absent_entries, never]
-
-# ---------------------------------------------------------------------------
-
-- name: "[snmp_server] Disable the SNMP server"
-  lachlanstone.jetstream.jetstream_snmp_server:
-    host: "{{ test_host }}"
-    port: "{{ test_port }}"
-    username: "{{ test_username }}"
-    password: "{{ test_password }}"
-    enable_password: "{{ test_enable_password }}"
-    read_timeout: "{{ test_read_timeout }}"
-    state: absent
-  register: snmp_absent
-  tags: [jetstream_snmp_server, snmp_absent, never]
-
-- name: "[snmp_server] Assert server disable succeeded"
-  ansible.builtin.assert:
-    that:
-      - snmp_absent is not failed
-    fail_msg: "snmp_absent failed: {{ snmp_absent.msg | default('no msg') }}"
-  tags: [jetstream_snmp_server, snmp_absent, never]
-
-# ---------------------------------------------------------------------------
 # BAD DATA
 # ---------------------------------------------------------------------------
 
@@ -209,7 +158,6 @@
     users:
       - name: "this_user_name_is_far_too_long"
         group: "{{ test_snmp_group }}"
-        version: "3"
         auth_protocol: sha
         auth_password: "Password123!"
         priv_protocol: des
@@ -238,7 +186,6 @@
     users:
       - name: ts_snmp_noauth
         group: "{{ test_snmp_group }}"
-        version: "3"
         auth_protocol: sha
         priv_protocol: none
   register: snmp_bad_noauth
@@ -265,7 +212,6 @@
     users:
       - name: ts_snmp_badproto
         group: "{{ test_snmp_group }}"
-        version: "3"
         auth_protocol: des
         auth_password: "Password123!"
         priv_protocol: none
@@ -279,3 +225,151 @@
       - snmp_bad_protocol is failed
     fail_msg: "Expected failure for invalid auth_protocol but task succeeded"
   tags: [jetstream_snmp_server, bad_data, never]
+
+# ---------------------------------------------------------------------------
+
+- name: "[snmp_server][bad_data] User references a group that does not exist"
+  lachlanstone.jetstream.jetstream_snmp_server:
+    host: "{{ test_host }}"
+    port: "{{ test_port }}"
+    username: "{{ test_username }}"
+    password: "{{ test_password }}"
+    enable_password: "{{ test_enable_password }}"
+    read_timeout: "{{ test_read_timeout }}"
+    users:
+      - name: ts_snmp_orphan
+        group: "{{ test_snmp_missing_group }}"
+        auth_protocol: sha
+        auth_password: "Password123!"
+        priv_protocol: des
+        priv_password: "Password123!"
+  register: snmp_bad_group
+  ignore_errors: true
+  tags: [jetstream_snmp_server, bad_data, never]
+
+- name: "[snmp_server][bad_data] Assert the missing group failed the module"
+  ansible.builtin.assert:
+    that:
+      - snmp_bad_group is failed
+      - snmp_bad_group.msg is search("does not exist on the switch")
+    fail_msg: >
+      Expected a group assertion error, got:
+      {{ snmp_bad_group.msg | default('no msg') }}
+  tags: [jetstream_snmp_server, bad_data, never]
+
+# ---------------------------------------------------------------------------
+
+- name: "[snmp_server][bad_data] Privacy requested in an authNoPriv group"
+  lachlanstone.jetstream.jetstream_snmp_server:
+    host: "{{ test_host }}"
+    port: "{{ test_port }}"
+    username: "{{ test_username }}"
+    password: "{{ test_password }}"
+    enable_password: "{{ test_enable_password }}"
+    read_timeout: "{{ test_read_timeout }}"
+    groups:
+      - name: "{{ test_snmp_level_group }}"
+        security_model: v3
+        security_level: authNoPriv
+    users:
+      - name: ts_snmp_priv
+        group: "{{ test_snmp_level_group }}"
+        auth_protocol: sha
+        auth_password: "Password123!"
+        priv_protocol: des
+        priv_password: "Password123!"
+  register: snmp_bad_level
+  ignore_errors: true
+  tags: [jetstream_snmp_server, bad_data, never]
+
+- name: "[snmp_server][bad_data] Assert the level mismatch failed the module"
+  ansible.builtin.assert:
+    that:
+      - snmp_bad_level is failed
+      - snmp_bad_level.msg is search("priv_protocol must be 'none'")
+    fail_msg: >
+      Expected an authNoPriv mismatch error, got:
+      {{ snmp_bad_level.msg | default('no msg') }}
+  tags: [jetstream_snmp_server, bad_data, never]
+
+# ---------------------------------------------------------------------------
+# FULL REMOVAL — users, groups, then the server, in one task
+#
+# Top-level state: absent only stops the server. Each listed entry needs its own
+# state: absent, otherwise the module re-applies it before disabling the server.
+# save_config persists the removal to startup-config.
+# ---------------------------------------------------------------------------
+
+- name: "[snmp_server] Remove users and groups and disable the server in one task"
+  lachlanstone.jetstream.jetstream_snmp_server:
+    host: "{{ test_host }}"
+    port: "{{ test_port }}"
+    username: "{{ test_username }}"
+    password: "{{ test_password }}"
+    enable_password: "{{ test_enable_password }}"
+    read_timeout: "{{ test_read_timeout }}"
+    state: absent
+    users:
+      - name: "{{ test_snmp_user }}"
+        group: "{{ test_snmp_group }}"
+        state: absent
+    groups:
+      - name: "{{ test_snmp_group }}"
+        state: absent
+      - name: "{{ test_snmp_level_group }}"
+        state: absent
+    save_config: true
+  register: snmp_absent
+  tags: [jetstream_snmp_server, snmp_absent, never]
+
+- name: "[snmp_server] Assert removal ran users, groups, server, then save"
+  ansible.builtin.assert:
+    that:
+      - snmp_absent is not failed
+      - snmp_absent.changed | bool
+      - snmp_absent.steps | map(attribute='name') | list ==
+        ['configure_snmp_user:' ~ test_snmp_user,
+         'configure_snmp_group:' ~ test_snmp_group,
+         'configure_snmp_group:' ~ test_snmp_level_group,
+         'snmp_server',
+         'save_config']
+    fail_msg: >-
+      snmp_absent failed: {{ snmp_absent.msg | default('no msg') }};
+      steps={{ snmp_absent.steps | default([]) | map(attribute='name') | list }}
+  tags: [jetstream_snmp_server, snmp_absent, never]
+
+# ---------------------------------------------------------------------------
+
+- name: "[snmp_server] Re-run the removal (idempotency)"
+  lachlanstone.jetstream.jetstream_snmp_server:
+    host: "{{ test_host }}"
+    port: "{{ test_port }}"
+    username: "{{ test_username }}"
+    password: "{{ test_password }}"
+    enable_password: "{{ test_enable_password }}"
+    read_timeout: "{{ test_read_timeout }}"
+    state: absent
+    users:
+      - name: "{{ test_snmp_user }}"
+        group: "{{ test_snmp_group }}"
+        state: absent
+    groups:
+      - name: "{{ test_snmp_group }}"
+        state: absent
+      - name: "{{ test_snmp_level_group }}"
+        state: absent
+    save_config: true
+  register: snmp_absent_idempotent
+  tags: [jetstream_snmp_server, snmp_absent, never]
+
+- name: "[snmp_server] Assert a second removal run reports no change"
+  ansible.builtin.assert:
+    that:
+      - snmp_absent_idempotent is not failed
+      - not (snmp_absent_idempotent.changed | bool)
+    fail_msg: >
+      Re-running removal should not change.
+      changed={{ snmp_absent_idempotent.changed }},
+      msg={{ snmp_absent_idempotent.msg | default('no msg') }}
+  tags: [jetstream_snmp_server, snmp_absent, never]
+
