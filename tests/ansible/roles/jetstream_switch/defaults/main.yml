@@ -68,7 +68,7 @@ jetstream_snmp_state: present        # present starts the server, absent stops i
 jetstream_snmp_groups:
   - name: snmpgroup
     security_model: v3
-    security_level: authPriv
+    security_level: authNoPriv
     read_view: readview
     write_view:
     notify_view:
@@ -77,8 +77,8 @@ jetstream_snmp_users:
     group: snmpgroup
     auth_protocol: sha
     auth_password: AuthPass123
-    priv_protocol: des
-    priv_password: PrivPass123
+    priv_protocol: none
+    priv_password:
 
 # ------------------------------------------------------------------
 # VLANs (jetstream_vlans)
