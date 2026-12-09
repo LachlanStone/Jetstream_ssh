@@ -94,7 +94,13 @@ def get_running_config(net_connect) -> list:
         send_command,
     )
 
-    output = send_command(net_connect, cmd="show running-config", retries=1)
+    output = send_command(
+        net_connect,
+        cmd="show running-config",
+        retries=3,
+        read_timeout=60,
+        retry_on_empty=True,
+    )
     return parse_running_config(output)
 
 
