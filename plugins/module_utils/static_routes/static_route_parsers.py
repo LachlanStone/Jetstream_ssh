@@ -43,11 +43,25 @@ def parse_running_config_static_routes(output):
 
 
 def get_current_static_routes(net_connect):
-    """Query the switch and return parsed static routes from running-config."""
+    """Query the switch and return parsed static routes from running-config.
+
+    Raises:
+        RuntimeError: The read produced no output, so the current state is
+            unknown; applying changes from an unknown state is not safe (every
+            route would be re-sent as if it were missing).
+    """
     output = send_command(
         net_connect,
         "show running-config",
-        retries=1,
-        mode_aware=True,
+        retries=3,
+        read_timeout=60,
+        retry_on_empty=True,
     )
+    if not (output or "").strip():
+        raise RuntimeError(
+            "Could not read static routes from 'show running-config'; "
+            "refusing to apply changes."
+        )
+    # A populated config with no ``ip route`` line is a switch with no static
+    # routes, which is a valid state; only an empty read is an error.
     return parse_running_config_static_routes(output)

@@ -100,8 +100,12 @@ Every `step_result` passed to `add_step` must include:
 |---|---|
 | `changed` | Whether this step changed (or would change) state |
 | `msg` | Human-readable step summary |
-| `commands` | Commands built for this step |
-| `commands_sent` | Accepted on the step result but not stored on the step; the collector tracks sent commands at the top level and suppresses them in check mode |
+| `commands` | Commands built for this step (empty when in sync) |
+
+`commands_sent` is optional: pass it only on a step that actually sent its
+commands (`commands_sent: [] if check_mode else commands`). The collector keeps
+the sent commands at the top level and suppresses them in check mode; steps that
+sent nothing (already in sync, check mode) must not pass it.
 
 ```python
 collector.add_step(
@@ -114,6 +118,8 @@ collector.add_step(
     },
 )
 ```
+
+Steps recorded when nothing is sent omit `commands_sent` entirely.
 
 ---
 

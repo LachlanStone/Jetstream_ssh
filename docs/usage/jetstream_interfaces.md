@@ -142,6 +142,7 @@ Connection failures and read timeouts also fail the task with the exception text
 - [collector](../development/module_utils/collector.md) — accumulates step results and builds the return value
 - [device](../development/module_utils/device.md) — Netmiko connection and timeout handling
 - [config_mode](../development/module_utils/config_mode.md) — CLI mode guards while entering interface contexts
+- [cli_errors](../development/module_utils/cli_errors.md) — detects commands the switch rejected
 - [interfaces](../development/module_utils/interfaces.md) — interface models, parsers, command builder and the idempotency diff
 
 Back: [docs index](../README.md)

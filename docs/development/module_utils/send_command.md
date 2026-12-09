@@ -39,11 +39,12 @@ Arguments:
 
 ## Used by
 
-[send_command]: acls, interfaces, save, system, user, vlans modules.
+[send_command]: acls, interfaces, save, static_routes, system, user, vlans modules.
 
 - [jetstream_acls](../../usage/jetstream_acls.md)
 - [jetstream_interfaces](../../usage/jetstream_interfaces.md)
 - [jetstream_save](../../usage/jetstream_save.md)
+- [jetstream_static_routes](../../usage/jetstream_static_routes.md)
 - [jetstream_system](../../usage/jetstream_system.md)
 - [jetstream_user](../../usage/jetstream_user.md)
 - [jetstream_vlans](../../usage/jetstream_vlans.md)

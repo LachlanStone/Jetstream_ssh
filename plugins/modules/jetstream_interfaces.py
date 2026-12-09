@@ -166,12 +166,14 @@ steps:
 """
 
 import logging
-import re
 import traceback
 
 from ansible.module_utils.basic import AnsibleModule
 from netmiko import ConnectHandler
 
+from ansible_collections.lachlanstone.jetstream.plugins.module_utils.cli_errors import (
+    find_cli_error,
+)
 from ansible_collections.lachlanstone.jetstream.plugins.module_utils.send_command import (
     send_command,
 )
@@ -234,13 +236,6 @@ def _validate_vlan_membership(iface):
                     "category per interface."
                 )
             seen[vlan] = key
-
-
-# CONFIG_PROMPT matches (config)# and (config-if)# alike.
-_CLI_ERROR = re.compile(
-    r"^\s*%?\s*(?:error\b|invalid input\b|incomplete command\b)",
-    re.IGNORECASE | re.MULTILINE,
-)
 
 
 def configure_interface(net_connect, iface, config, running, collector, check_mode):
@@ -312,7 +307,7 @@ def configure_interface(net_connect, iface, config, running, collector, check_mo
             )
         stdout_parts.append(f"# {cmd}\n{output}".strip())
         logger.info("Sent: %s | Output: %s", cmd, output.strip())
-        if _CLI_ERROR.search(output):
+        if find_cli_error(output):
             raise RuntimeError(f"Interface {name}: command {cmd!r} failed: {output.strip()}")
 
         # `interface ...` must actually switch the CLI into interface mode.

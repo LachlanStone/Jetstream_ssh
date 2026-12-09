@@ -138,12 +138,14 @@ steps:
 """
 
 import logging
-import re
 import traceback
 
 from ansible.module_utils.basic import AnsibleModule
 from netmiko import ConnectHandler
 
+from ansible_collections.lachlanstone.jetstream.plugins.module_utils.cli_errors import (
+    find_cli_error,
+)
 from ansible_collections.lachlanstone.jetstream.plugins.module_utils.send_command import (
     send_command,
 )
@@ -176,13 +178,6 @@ logger = logging.getLogger(name="netmiko")
 # ---------------------------------------------------------------------------
 # Core logic
 # ---------------------------------------------------------------------------
-
-# CONFIG_PROMPT matches (config)#, (config-vlan)# and (config-if)# alike.
-_CLI_ERROR = re.compile(
-    r"^\s*%?\s*(?:error\b|invalid input\b|incomplete command\b)",
-    re.IGNORECASE | re.MULTILINE,
-)
-
 
 def configure_vlan(net_connect, vlan, collector, check_mode, current=None):
     """Push only the differing settings for one VLAN to the device.
@@ -251,7 +246,7 @@ def configure_vlan(net_connect, vlan, collector, check_mode, current=None):
             )
         stdout_parts.append(f"# {cmd}\n{output}".strip())
         logger.info("Sent: %s | Output: %s", cmd, output.strip())
-        if _CLI_ERROR.search(output):
+        if find_cli_error(output):
             raise RuntimeError(
                 f"VLAN {vlan_id}: command {cmd!r} failed: {output.strip()}"
             )

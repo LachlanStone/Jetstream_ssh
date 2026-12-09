@@ -1,18 +1,41 @@
 """Command and delta builders for TP-Link JetStream static routes."""
 
 
+def static_route_key(route):
+    """Return the ``(destination, mask, gateway)`` identity of one route."""
+    return (route["destination"], route["mask"], route["gateway"])
+
+
+def static_route_label(route):
+    """Return a human-readable label for one route, used in step names and messages."""
+    destination, mask, gateway = static_route_key(route)
+    return f"{destination}/{mask}->{gateway}"
+
+
+def _no_route_command(route, current=None):
+    """Return the ``no ip route`` line that removes *route*.
+
+    The distance is included only when the parsed entry has one, so the
+    removal matches the line the switch actually holds.
+    """
+    command = f"no ip route {route['destination']} {route['mask']} {route['gateway']}"
+    if current is not None and current.get("distance") is not None:
+        command = f"{command} {current['distance']}"
+    return command
+
+
 def _find_matching_route(route, current_routes):
     """Return the matching entry from ``current_routes`` or None."""
     if not current_routes:
         return None
-    key = (route["destination"], route["mask"], route["gateway"])
+    key = static_route_key(route)
     for current in current_routes:
-        if (current["destination"], current["mask"], current["gateway"]) == key:
+        if static_route_key(current) == key:
             return current
     return None
 
 
-def build_static_route_delta(route, current_routes=None):
+def build_static_route_delta(route, current_routes):
     """Return the command(s) needed for one static route, or None if in sync.
 
     Args:
@@ -23,6 +46,9 @@ def build_static_route_delta(route, current_routes=None):
 
     Returns:
         list[str]|None: CLI command(s) to apply, or None when no change is needed.
+
+    Raises:
+        ValueError: ``distance`` outside 1-255.
     """
     distance = route.get("distance")
     if distance is not None and not (1 <= distance <= 255):
@@ -36,16 +62,22 @@ def build_static_route_delta(route, current_routes=None):
     if state == "absent":
         if current is None:
             return None
-        return [
-            f"no ip route {route['destination']} {route['mask']} {route['gateway']}"
-        ]
+        return [_no_route_command(route, current)]
 
     # state == "present"
-    if current is not None:
-        if distance is None or current.get("distance") == distance:
-            return None
+    if current is not None and (distance is None or current.get("distance") == distance):
+        return None
 
-    cmd = f"ip route {route['destination']} {route['mask']} {route['gateway']}"
-    if distance is not None:
-        cmd = f"{cmd} {distance}"
-    return [cmd]
+    command = (
+        f"ip route {route['destination']} {route['mask']} {route['gateway']}"
+    )
+    if distance is None:
+        return [command]
+
+    command = f"{command} {distance}"
+    if current is None:
+        return [command]
+
+    # A second ``ip route`` line would add a route, not update the distance of
+    # the existing one, so the old entry is removed first.
+    return [_no_route_command(route, current), command]

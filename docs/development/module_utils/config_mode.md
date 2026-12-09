@@ -38,6 +38,7 @@ context-entering command, so a single prompt read may still show the old mode.
 ## Used by
 
 - [jetstream_interfaces](../../usage/jetstream_interfaces.md)
+- [jetstream_static_routes](../../usage/jetstream_static_routes.md)
 - [jetstream_system](../../usage/jetstream_system.md)
 - [jetstream_user](../../usage/jetstream_user.md)
 - [jetstream_vlans](../../usage/jetstream_vlans.md)

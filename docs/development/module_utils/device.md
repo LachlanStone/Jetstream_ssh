@@ -57,6 +57,7 @@ high-latency links.
 - [jetstream_command](../../usage/jetstream_command.md)
 - [jetstream_interfaces](../../usage/jetstream_interfaces.md)
 - [jetstream_save](../../usage/jetstream_save.md)
+- [jetstream_static_routes](../../usage/jetstream_static_routes.md)
 - [jetstream_system](../../usage/jetstream_system.md)
 - [jetstream_user](../../usage/jetstream_user.md)
 - [jetstream_vlans](../../usage/jetstream_vlans.md)
