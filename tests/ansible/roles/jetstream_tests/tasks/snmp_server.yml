@@ -372,4 +372,3 @@
       changed={{ snmp_absent_idempotent.changed }},
       msg={{ snmp_absent_idempotent.msg | default('no msg') }}
   tags: [jetstream_snmp_server, snmp_absent, never]
-
