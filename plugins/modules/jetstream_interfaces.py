@@ -137,9 +137,18 @@ check_mode:
   returned: always
   type: bool
 cmd:
-  description: Last command sent to the switch.
+  description: Last command recorded by the collector; usually the final exit, empty in check mode.
   returned: always
   type: str
+current_state:
+  description: Name of the last step recorded by the collector, when any.
+  returned: always
+  type: str
+commands_sent:
+  description: Commands sent during the run.
+  returned: when verbosity is at least 4
+  type: list
+  elements: str
 steps:
   description: Per-interface step results; more detail is returned at higher Ansible verbosity.
   returned: always
@@ -182,18 +191,9 @@ from ansible_collections.lachlanstone.jetstream.plugins.module_utils.device impo
 
 
 # ---------------------------------------------------------------------------
-# Logging — same pattern as jetstream_system.py
+# Logging
 # ---------------------------------------------------------------------------
 logger = logging.getLogger(name="netmiko")
-logger.setLevel(level=logging.DEBUG)
-logger.propagate = False
-formatter = logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
-logging_enabled = True
-if logging_enabled and not logger.handlers:
-    stream_handler = logging.StreamHandler()
-    stream_handler.setLevel(level=logging.INFO)
-    stream_handler.setFormatter(fmt=formatter)
-    logger.addHandler(hdlr=stream_handler)
 
 
 # ---------------------------------------------------------------------------
@@ -227,8 +227,7 @@ def _validate_vlan_membership(iface):
             seen[vlan] = key
 
 
-# Entering `interface ...` changes the prompt from (config)# to (config-if)#; match both.
-_CONFIG_PROMPT = CONFIG_PROMPT
+# CONFIG_PROMPT matches (config)# and (config-if)# alike.
 _CLI_ERROR = re.compile(
     r"^\s*%?\s*(?:error\b|invalid input\b|incomplete command\b)",
     re.IGNORECASE | re.MULTILINE,
@@ -298,7 +297,7 @@ def configure_interface(net_connect, iface, config, running, collector, check_mo
             output = send_command(
                 net_connect,
                 cmd,
-                expect_string=_CONFIG_PROMPT,
+                expect_string=CONFIG_PROMPT,
                 retries=1,
                 mode_aware=True,
             )
@@ -341,6 +340,11 @@ def run_module(module):
         verbosity=module._verbosity,
     )
 
+    if not interfaces:
+        result = collector.return_info()
+        module.exit_json(**result)
+        return
+
     with ConnectHandler(**device) as net_connect:
         net_connect.enable()
         if not module.check_mode:
@@ -360,6 +364,12 @@ def run_module(module):
                 raise RuntimeError(
                     f"Interface {iface['name']}: not found in switch interface configuration."
                 )
+
+        if not running_interfaces:
+            raise RuntimeError(
+                "Could not read interface state from 'show running-config'; "
+                "refusing to apply changes."
+            )
 
         for iface in interfaces:
             port_id = _port_id(iface["name"])

@@ -414,6 +414,37 @@ class TestRunModule(unittest.TestCase):
         conn.config_mode.assert_not_called()
         module.exit_json.assert_called_once()
 
+    def test_unreadable_running_config_fails_before_any_configuration(self):
+        module = MagicMock()
+        module.params = {"host": "192.0.2.10", "interfaces": [_desired({"name": "1/0/1"})]}
+        module.check_mode = False
+        module._verbosity = 0
+        config = InterfaceConfig("Tw1/0/1", "Enable", "Auto", "Auto", "Disable")
+        with patch("plugins.modules.jetstream_interfaces.build_device", return_value={}), \
+             patch("plugins.modules.jetstream_interfaces.ConnectHandler"), \
+             patch("plugins.modules.jetstream_interfaces.get_interface_configuration",
+                   return_value=[config]), \
+             patch("plugins.modules.jetstream_interfaces.get_running_config", return_value=[]), \
+             patch("plugins.modules.jetstream_interfaces.configure_interface") as configure:
+            with self.assertRaisesRegex(RuntimeError, "refusing to apply changes"):
+                run_module(module)
+        configure.assert_not_called()
+        module.exit_json.assert_not_called()
+
+    def test_empty_interfaces_skips_connection(self):
+        module = MagicMock()
+        module.params = {"host": "192.0.2.10", "interfaces": []}
+        module.check_mode = False
+        module._verbosity = 0
+
+        with patch("plugins.modules.jetstream_interfaces.build_device", return_value={}), \
+             patch("plugins.modules.jetstream_interfaces.ConnectHandler") as connect:
+            run_module(module)
+
+        connect.assert_not_called()
+        module.exit_json.assert_called_once()
+        self.assertFalse(module.exit_json.call_args.kwargs["changed"])
+
     def test_duplicate_vlan_in_one_category_fails_before_connecting(self):
         module = MagicMock()
         module.params = {"host": "192.0.2.10", "interfaces": [
