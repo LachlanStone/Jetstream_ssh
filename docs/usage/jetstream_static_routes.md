@@ -78,8 +78,9 @@ one task.
 
 ## What happens on each run
 
-1. Validate every route (distance range, or the address strings the switch
-   rejects). Invalid input fails before any SSH connection is opened.
+1. Validate each route's distance (1-255) and reject duplicate route keys
+   before any SSH connection is opened. Address strings are checked by the
+   switch when the command is sent, so a bad address fails the task there.
 2. Connect over SSH, enter privileged mode, and enter config mode unless
    `--check` was used.
 3. Read and parse `ip route` lines from `show running-config`.
@@ -96,7 +97,8 @@ one task.
    - `state: absent`, route missing: send nothing.
 5. Each route is recorded as its own step, `configure_static_route:<dest>/<mask>-><gateway>`.
 
-Output matching `error`, `invalid input` or `incomplete command` fails the task.
+Output matching `error`, `invalid input`, `incomplete command` or
+`operation failed` fails the task.
 
 ## Idempotency
 
@@ -130,8 +132,8 @@ report a failure if `show running-config` cannot be read.
 
 ## Errors
 
-Failures keep the steps already recorded, so the result shows which routes were
-applied before the failure. Typical causes:
+Failures keep the steps already recorded, including the commands sent before a
+rejection, so the result shows which routes were applied. Typical causes:
 
 | Message | Cause |
 |---|---|

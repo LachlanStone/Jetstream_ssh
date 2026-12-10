@@ -1,5 +1,6 @@
 """Parsers for TP-Link JetStream static route running-config output."""
 
+import ipaddress
 import re
 
 from ansible_collections.lachlanstone.jetstream.plugins.module_utils.send_command import (
@@ -13,6 +14,14 @@ _IP_ROUTE_RE = re.compile(
     r"(\d{1,3}(?:\.\d{1,3}){3})"
     r"(?:\s+(\d+))?\s*$"
 )
+
+
+def _is_ipv4(value):
+    try:
+        ipaddress.IPv4Address(value)
+        return True
+    except ValueError:
+        return False
 
 
 def parse_running_config_static_routes(output):
@@ -31,6 +40,8 @@ def parse_running_config_static_routes(output):
         if not match:
             continue
         destination, mask, gateway, distance = match.groups()
+        if not all(_is_ipv4(part) for part in (destination, mask, gateway)):
+            continue
         routes.append(
             {
                 "destination": destination,
