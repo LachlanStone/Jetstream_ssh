@@ -49,6 +49,20 @@ class TestStaticRouteParsers:
     def test_parse_empty_output(self):
         assert parse_running_config_static_routes("") == []
 
+    def test_parse_ignores_invalid_ipv4_addresses(self):
+        output = (
+            "ip route 999.999.999.999 255.255.255.0 10.10.10.2\n"
+            "ip route 0.0.0.0 0.0.0.0 10.10.10.1\n"
+        )
+        assert parse_running_config_static_routes(output) == [
+            {
+                "destination": "0.0.0.0",
+                "mask": "0.0.0.0",
+                "gateway": "10.10.10.1",
+                "distance": None,
+            }
+        ]
+
     def test_get_current_static_routes_queries_view(self):
         net_connect = MagicMock()
         with patch(
@@ -261,6 +275,36 @@ class TestStaticRouteModule:
                     net_connect, route, collector, check_mode=False, current_routes=[]
                 )
 
+    def test_configure_static_route_records_partial_commands(self):
+        net_connect = MagicMock()
+        collector = ResultCollector()
+        collector.set_basic_info(switch="192.0.2.10", check_mode=False, verbosity=4)
+        route = {
+            "destination": "192.168.20.0",
+            "mask": "255.255.255.0",
+            "gateway": "10.10.10.2",
+            "distance": 155,
+            "state": "present",
+        }
+        current = [dict(route, distance=100)]
+        with patch.object(mod, "ensure_global_config"), patch.object(
+            mod, "send_command", side_effect=["", "Invalid input: 10.10.10.2"]
+        ):
+            with pytest.raises(RuntimeError, match="failed"):
+                mod.configure_static_route(
+                    net_connect,
+                    route,
+                    collector,
+                    check_mode=False,
+                    current_routes=current,
+                )
+
+        result = collector.return_info()
+        assert result["changed"] is True
+        assert result["commands_sent"] == [
+            "no ip route 192.168.20.0 255.255.255.0 10.10.10.2 100"
+        ]
+
     def test_run_module_rejects_bad_distance_before_connecting(self):
         fake_module = MagicMock()
         fake_module.params = {
@@ -286,6 +330,34 @@ class TestStaticRouteModule:
             mod, "build_device", return_value={}
         ):
             with pytest.raises(ValueError, match="between 1 and 255"):
+                mod.run_module(fake_module)
+
+        mock_connect.assert_not_called()
+
+    def test_run_module_rejects_duplicate_route_before_connecting(self):
+        fake_module = MagicMock()
+        route = {
+            "destination": "0.0.0.0",
+            "mask": "0.0.0.0",
+            "gateway": "10.10.10.1",
+            "distance": None,
+            "state": "present",
+        }
+        fake_module.params = {
+            "host": "192.168.0.1",
+            "port": 22,
+            "username": "admin",
+            "password": "secret",
+            "enable_password": "",
+            "routes": [route, dict(route, distance=155)],
+        }
+        fake_module.check_mode = False
+        fake_module._verbosity = 0
+
+        with patch.object(mod, "ConnectHandler") as mock_connect, patch.object(
+            mod, "build_device", return_value={}
+        ):
+            with pytest.raises(ValueError, match="Duplicate static route"):
                 mod.run_module(fake_module)
 
         mock_connect.assert_not_called()

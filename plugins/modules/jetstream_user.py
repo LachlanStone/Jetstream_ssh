@@ -368,7 +368,7 @@ def read_existing_users(net_connect):
     for cmd in ("show user configuration", "show user account-list"):
         try:
             output = send_command(net_connect, cmd=cmd)
-            if output and find_cli_error(output) is None:
+            if output and _cli_error_line(output) is None:
                 users = parse_user_output(output)
                 if users:
                     return users
@@ -380,6 +380,20 @@ def read_existing_users(net_connect):
 _ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
 
+def _cli_error_line(output):
+    """Shared detector, with the older substring check for prefixed errors."""
+    text = output or ""
+    detail = find_cli_error(text)
+    if detail is not None:
+        return detail
+    if any(p in text for p in ("Invalid input", "Incomplete command", "Error:")):
+        return next(
+            (line.strip() for line in text.splitlines() if "Error:" in line),
+            "Switch rejected command",
+        )
+    return None
+
+
 def _raise_on_cli_error(output, name):
     """Raise when the switch rejected a user command.
 
@@ -387,7 +401,7 @@ def _raise_on_cli_error(output, name):
     not raise. Without this check a rejected ``user name`` command would be
     reported as a successful change.
     """
-    detail = find_cli_error(_ANSI_ESCAPE.sub("", output or ""))
+    detail = _cli_error_line(_ANSI_ESCAPE.sub("", output or ""))
     if detail is None:
         return
     raise ValueError(f"Switch rejected command for user '{name}': {detail}")

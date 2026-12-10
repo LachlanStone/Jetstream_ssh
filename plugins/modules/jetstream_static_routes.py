@@ -160,6 +160,7 @@ from ansible_collections.lachlanstone.jetstream.plugins.module_utils.send_comman
 )
 from ansible_collections.lachlanstone.jetstream.plugins.module_utils.static_routes.static_route_builder import (
     build_static_route_delta,
+    static_route_key,
     static_route_label,
 )
 from ansible_collections.lachlanstone.jetstream.plugins.module_utils.static_routes.static_route_parsers import (
@@ -229,6 +230,7 @@ def configure_static_route(net_connect, route, collector, check_mode, current_ro
     ensure_global_config(net_connect)
 
     stdout_parts = []
+    sent = []
     for cmd in cmds:
         output = send_command(
             net_connect,
@@ -240,9 +242,22 @@ def configure_static_route(net_connect, route, collector, check_mode, current_ro
         stdout_parts.append(f"# {cmd}\n{output}".strip())
         logger.info("Sent: %s | Output: %s", cmd, output.strip())
         if find_cli_error(output):
+            # A failed multi-command step may already have changed the switch.
+            if sent:
+                _record_step(
+                    collector,
+                    step_name,
+                    route,
+                    changed=True,
+                    msg=f"Static route {route_label}: partially configured.",
+                    commands=cmds,
+                    stdout="\n".join(stdout_parts),
+                    commands_sent=sent,
+                )
             raise RuntimeError(
                 f"Static route {route_label}: command {cmd!r} failed: {output.strip()}"
             )
+        sent.append(cmd)
 
     _record_step(
         collector,
@@ -252,7 +267,7 @@ def configure_static_route(net_connect, route, collector, check_mode, current_ro
         msg=f"Static route {route_label} configured.",
         commands=cmds,
         stdout="\n".join(stdout_parts),
-        commands_sent=cmds,
+        commands_sent=sent,
     )
 
 
@@ -273,11 +288,18 @@ def run_module(module):
         module.exit_json(**result)
         return
 
-    # The builder is the single source of truth for route constraints. Validate
-    # every route (distance range) before connecting so invalid input fails
-    # early, instead of after some routes have already been applied.
+    # The running config is read once, so conflicting keys cannot be resolved
+    # by later entries; validate both distances and keys before connecting.
+    seen_keys = set()
     for route in routes:
         build_static_route_delta(route, [])
+        key = static_route_key(route)
+        if key in seen_keys:
+            raise ValueError(
+                f"Duplicate static route {static_route_label(route)}; "
+                "each destination/mask/gateway may appear only once."
+            )
+        seen_keys.add(key)
 
     with ConnectHandler(**device) as net_connect:
         net_connect.enable()

@@ -5,6 +5,7 @@ import unittest
 from plugins.module_utils.collector import ResultCollector
 from plugins.modules.jetstream_user import (
     _extract_user_entry,
+    _raise_on_cli_error,
     parse_user_output,
     manage_users,
     run_module,
@@ -209,6 +210,11 @@ guest1           guest            enable
             {"name": "netops", "password": "list-password"}, from_users_list=True
         )
         self.assertEqual(from_list["password"], "list-password")
+
+    def test_raise_on_cli_error_detects_prefixed_error(self):
+        """Prefixed error lines were caught before the shared detector landed."""
+        with self.assertRaisesRegex(ValueError, "Invalid parameter"):
+            _raise_on_cli_error("Switch Error: Invalid parameter", "netops")
 
     def test_manage_users_raises_on_cli_error(self):
         """A rejected switch command fails the task instead of reporting success."""
