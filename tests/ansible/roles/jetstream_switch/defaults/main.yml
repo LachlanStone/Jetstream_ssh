@@ -27,6 +27,7 @@ jetstream_manage_users: false
 jetstream_manage_snmp: true
 jetstream_manage_vlans: false
 jetstream_manage_interfaces: false
+jetstream_manage_static_routes: false
 jetstream_manage_acls: false
 jetstream_save_config: false
 jetstream_save_when: always          # 'always' or 'on-change'
@@ -354,6 +355,11 @@ jetstream_interfaces:
   #   vlans_tagged: [110, 3901]
   #   vlans_disabled: []
   #   acceptable_frame_type: tagged
+
+# ------------------------------------------------------------------
+# Static routes (jetstream_static_routes)
+# ------------------------------------------------------------------
+jetstream_static_routes: []
 
 # ------------------------------------------------------------------
 # ACLs (jetstream_acls)

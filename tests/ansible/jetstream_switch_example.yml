@@ -4,6 +4,6 @@
   order: inventory
   serial: 1
   tasks:
-    - name: Configure the switch (system, users, VLANs, interfaces, ACLs, commands, save)
+    - name: Configure the switch (system, users, VLANs, interfaces, static routes, ACLs, commands, save)
       ansible.builtin.include_role:
         name: jetstream_switch
