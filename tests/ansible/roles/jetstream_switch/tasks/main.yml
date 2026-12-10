@@ -48,6 +48,14 @@
     - jetstream_interfaces | length > 0
   loop: "{{ jetstream_interfaces | batch(jetstream_interfaces_batch_size | default(5)) | list }}"
 
+- name: Static routes
+  lachlanstone.jetstream.jetstream_static_routes:
+    routes: "{{ jetstream_static_routes }}"
+  args: "{{ jetstream_connection_defaults }}"
+  when:
+    - jetstream_manage_static_routes
+    - jetstream_static_routes | length > 0
+
 - name: ACLs
   lachlanstone.jetstream.jetstream_acls:
     state: "{{ jetstream_acls_state }}"

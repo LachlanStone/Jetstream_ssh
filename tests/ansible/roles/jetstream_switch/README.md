@@ -15,9 +15,10 @@ Role template that drives every module in the `lachlanstone.jetstream` collectio
 3. **SNMP** – `jetstream_snmp_server`: start/stop the SNMP server, groups and users.
 4. **VLANs** – `jetstream_vlans`: VLANs and optional SVIs (static IP or DHCP).
 5. **Interfaces** – `jetstream_interfaces`: state, description, speed, PVID, tagged/untagged/disabled VLANs. A VLAN ID may appear only once per interface and in only one VLAN category; the module fails the task before connecting if it does not.
-6. **ACLs** – `jetstream_acls`: creation, rules, VLAN binding, removal (looped over `jetstream_acls`).
-7. **Ad-hoc commands** – `jetstream_command`: any extra CLI commands.
-8. **Save** – `jetstream_save`: persist running config to startup.
+6. **Static routes** – `jetstream_static_routes`: static IPv4 routes, with optional distance and `state: present`/`absent`.
+7. **ACLs** – `jetstream_acls`: creation, rules, VLAN binding, removal (looped over `jetstream_acls`).
+8. **Ad-hoc commands** – `jetstream_command`: any extra CLI commands.
+9. **Save** – `jetstream_save`: persist running config to startup.
 
 Each step can be skipped with its toggle (`jetstream_manage_*`).
 
@@ -34,9 +35,9 @@ Connection (see `defaults/main.yml`):
 | `jetstream_enable_password` | `""` |
 | `jetstream_read_timeout` | `30` |
 
-Feature toggles: `jetstream_manage_system`, `jetstream_manage_users`, `jetstream_manage_snmp`, `jetstream_manage_vlans`, `jetstream_manage_interfaces`, `jetstream_manage_acls`, `jetstream_save_config`.
+Feature toggles: `jetstream_manage_system`, `jetstream_manage_users`, `jetstream_manage_snmp`, `jetstream_manage_vlans`, `jetstream_manage_interfaces`, `jetstream_manage_static_routes`, `jetstream_manage_acls`, `jetstream_save_config`. Toggle `jetstream_manage_static_routes` and populate `jetstream_static_routes` to manage routes; the default is an empty list.
 
-Data variables: `jetstream_system`, `jetstream_lldp`, `jetstream_dns`, `jetstream_ntp`, `jetstream_users`, `jetstream_snmp_state`, `jetstream_snmp_groups`, `jetstream_snmp_users`, `jetstream_vlans`, `jetstream_interfaces`, `jetstream_acls` (+ `jetstream_acls_state`), `jetstream_commands` (+ `jetstream_command_level`), `jetstream_save_command`.
+Data variables: `jetstream_system`, `jetstream_lldp`, `jetstream_dns`, `jetstream_ntp`, `jetstream_users`, `jetstream_snmp_state`, `jetstream_snmp_groups`, `jetstream_snmp_users`, `jetstream_vlans`, `jetstream_interfaces`, `jetstream_static_routes`, `jetstream_acls` (+ `jetstream_acls_state`), `jetstream_commands` (+ `jetstream_command_level`), `jetstream_save_command`.
 
 Shapes for each data variable match the module docs — see the DOCUMENTATION blocks in `plugins/modules/*.py` and the commented examples in `defaults/main.yml`.
 
@@ -91,6 +92,16 @@ jetstream_interfaces:
     description: "Uplink to core"
     vlans_tagged: [10, 20]
 
+jetstream_manage_static_routes: true
+jetstream_static_routes:
+  - destination: 0.0.0.0
+    mask: 0.0.0.0
+    gateway: 10.20.0.254
+  - destination: 192.168.30.0
+    mask: 255.255.255.0
+    gateway: 10.20.0.254
+    distance: 155
+
 jetstream_acls:
   - id: "1001"
     name: ALLOW_PRINT
@@ -110,6 +121,6 @@ A ready-made calling play lives in `extras/jetstream_switch_example.yml`.
 ## Notes
 
 * All modules require `netmiko`; install with `pip install netmiko`.
-* `check_mode` is supported by `jetstream_interfaces`, `jetstream_system`, `jetstream_user`, `jetstream_acls`, `jetstream_vlans` and `jetstream_save`.
+* `check_mode` is supported by `jetstream_interfaces`, `jetstream_static_routes`, `jetstream_system`, `jetstream_user`, `jetstream_acls`, `jetstream_vlans` and `jetstream_save`.
 * `jetstream_interfaces` treats VLAN 1 as implicitly untagged when the switch omits the membership line, and treats a missing interface block as default PVID 1. Desired `pvid: 1` and `vlans_untagged: [1]` therefore do not resend commands on every run.
 * Change `jetstream_save_command` to `write` on firmware that does not accept `copy running-config startup-config`.
