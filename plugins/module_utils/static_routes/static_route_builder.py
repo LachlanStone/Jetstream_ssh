@@ -72,7 +72,12 @@ def build_static_route_delta(route, current_routes):
     # A route at the default distance is in sync with an explicit distance 1.
     if current is not None and (
         distance is None
-        or (current.get("distance") or DEFAULT_DISTANCE) == distance
+        or (
+            DEFAULT_DISTANCE
+            if current.get("distance") is None
+            else current.get("distance")
+        )
+        == distance
     ):
         return None
 

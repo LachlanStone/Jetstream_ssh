@@ -89,9 +89,10 @@ one task.
    - `state: present`, route present and the distance matches (or the desired
      distance is `null`): send nothing.
    - `state: present`, route present with another distance: send
-     `no ip route <dest> <mask> <gateway> <current distance>` and then the new
-     `ip route` line. A second `ip route` line alone would add a route instead
-     of updating the existing one.
+     `no ip route <dest> <mask> <gateway>`, with the parsed `<current distance>`
+     appended when the switch recorded one, and then the new `ip route` line. A
+     second `ip route` line alone would add a route instead of updating the
+     existing one.
    - `state: absent`, route present: send `no ip route <dest> <mask> <gateway>`,
      with the parsed distance appended when the switch recorded one.
    - `state: absent`, route missing: send nothing.
@@ -103,7 +104,7 @@ Output matching `error`, `invalid input`, `incomplete command` or
 ## Idempotency
 
 Only differences are sent, so a second run over unchanged routes reports
-`changed: false` and sends nothing. Two consequences worth knowing:
+`changed: false` and sends nothing. Consequences worth knowing:
 
 - **An omitted `distance` never changes an existing one.** Omit it and the
   switch keeps whatever distance it already has.

@@ -64,7 +64,10 @@ options:
         required: true
         type: str
       distance:
-        description: Administrative distance for the route (1-255).
+        description:
+          - Administrative distance for the route (1-255).
+          - C(1) is the switch default; at distance 1 the switch prints no number in C(show running-config), which reads back as omitted, so C(distance=1) matches a route at the default.
+          - Omit to leave an existing route's distance unmanaged.
         required: false
         type: int
       state:

@@ -176,6 +176,51 @@ class TestStaticRouteBuilder:
             "ip route 192.168.20.0 255.255.255.0 10.10.10.2 155",
         ]
 
+    def test_present_route_updates_distance_from_default(self):
+        # Parsed ``None`` means the route sits at the default distance (1); a
+        # different desired distance removes it without a distance and re-adds it.
+        current = [
+            {
+                "destination": "192.168.20.0",
+                "mask": "255.255.255.0",
+                "gateway": "10.10.10.2",
+                "distance": None,
+            }
+        ]
+        route = {
+            "destination": "192.168.20.0",
+            "mask": "255.255.255.0",
+            "gateway": "10.10.10.2",
+            "distance": 2,
+            "state": "present",
+        }
+        assert build_static_route_delta(route, current_routes=current) == [
+            "no ip route 192.168.20.0 255.255.255.0 10.10.10.2",
+            "ip route 192.168.20.0 255.255.255.0 10.10.10.2 2",
+        ]
+
+    def test_present_route_zero_distance_is_not_default(self):
+        # Only a *missing* distance means the default; a parsed ``0`` does not.
+        current = [
+            {
+                "destination": "192.168.20.0",
+                "mask": "255.255.255.0",
+                "gateway": "10.10.10.2",
+                "distance": 0,
+            }
+        ]
+        route = {
+            "destination": "192.168.20.0",
+            "mask": "255.255.255.0",
+            "gateway": "10.10.10.2",
+            "distance": 1,
+            "state": "present",
+        }
+        assert build_static_route_delta(route, current_routes=current) == [
+            "no ip route 192.168.20.0 255.255.255.0 10.10.10.2 0",
+            "ip route 192.168.20.0 255.255.255.0 10.10.10.2 1",
+        ]
+
     def test_absent_route_removes_existing(self):
         current = [
             {
@@ -275,6 +320,32 @@ class TestStaticRouteModule:
         assert result["changed"] is False
         assert result["steps"][0]["changed"] is False
         net_connect.send_command.assert_not_called()
+
+    def test_configure_static_route_distance_one_matches_default(self):
+        # Reported scenario: route already at the switch default distance (no
+        # number printed); requesting ``distance: 1`` must not reconfigure it.
+        net_connect = MagicMock()
+        collector = ResultCollector()
+        collector.set_basic_info(switch="192.0.2.10", check_mode=False, verbosity=3)
+        route = {
+            "destination": "0.0.0.0",
+            "mask": "0.0.0.0",
+            "gateway": "10.10.10.1",
+            "distance": 1,
+            "state": "present",
+        }
+        current = [dict(route, distance=None)]
+        with patch.object(mod, "send_command") as mock_send, patch.object(
+            mod, "ensure_global_config"
+        ):
+            mod.configure_static_route(
+                net_connect, route, collector, check_mode=False, current_routes=current
+            )
+        result = collector.return_info()
+        assert result["changed"] is False
+        assert result["steps"][0]["changed"] is False
+        assert result["steps"][0]["commands"] == []
+        mock_send.assert_not_called()
 
     def test_configure_static_route_raises_on_rejected_command(self):
         net_connect = MagicMock()
