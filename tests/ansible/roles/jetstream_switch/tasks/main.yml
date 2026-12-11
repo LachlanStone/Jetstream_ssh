@@ -10,6 +10,7 @@
     dns: "{{ jetstream_dns | default(omit) }}"
     ntp: "{{ jetstream_ntp | default(omit) }}"
   args: "{{ jetstream_connection_defaults }}"
+  register: jetstream_system_result
   when: jetstream_manage_system
 
 - name: Users - local accounts
@@ -17,6 +18,7 @@
     users: "{{ jetstream_users }}"
     save_config: false
   args: "{{ jetstream_connection_defaults }}"
+  register: jetstream_user_result
   when:
     - jetstream_manage_users
     - jetstream_users | length > 0
@@ -27,6 +29,7 @@
     groups: "{{ jetstream_snmp_groups }}"
     users: "{{ jetstream_snmp_users }}"
   args: "{{ jetstream_connection_defaults }}"
+  register: jetstream_snmp_server_result
   when:
     - jetstream_manage_snmp
     - jetstream_snmp_state == 'absent' or jetstream_snmp_groups | length > 0 or jetstream_snmp_users | length > 0
@@ -35,6 +38,7 @@
   lachlanstone.jetstream.jetstream_vlans:
     vlans: "{{ jetstream_vlans }}"
   args: "{{ jetstream_connection_defaults }}"
+  register: jetstream_vlans_result
   when:
     - jetstream_manage_vlans
     - jetstream_vlans | length > 0
@@ -43,6 +47,7 @@
   lachlanstone.jetstream.jetstream_interfaces:
     interfaces: "{{ item }}"
   args: "{{ jetstream_connection_defaults }}"
+  register: jetstream_interfaces_result
   when:
     - jetstream_manage_interfaces
     - jetstream_interfaces | length > 0
@@ -52,6 +57,7 @@
   lachlanstone.jetstream.jetstream_static_routes:
     routes: "{{ jetstream_static_routes }}"
   args: "{{ jetstream_connection_defaults }}"
+  register: jetstream_static_routes_result
   when:
     - jetstream_manage_static_routes
     - jetstream_static_routes | length > 0
@@ -61,6 +67,7 @@
     state: "{{ jetstream_acls_state }}"
     acls: "{{ item }}"
   args: "{{ jetstream_connection_defaults }}"
+  register: jetstream_acls_result
   loop: "{{ jetstream_acls }}"
   loop_control:
     label: "{{ item.id | default('acl') }}"
@@ -82,4 +89,23 @@
   args: "{{ jetstream_connection_defaults }}"
   when:
     - jetstream_save_config
-    - jetstream_save_when in ['always', 'on-change']
+    - >-
+      jetstream_save_when == 'always'
+      or (
+        jetstream_save_when == 'on-change'
+        and (
+          [
+            jetstream_system_result,
+            jetstream_user_result,
+            jetstream_snmp_server_result,
+            jetstream_vlans_result,
+            jetstream_interfaces_result,
+            jetstream_static_routes_result,
+            jetstream_acls_result,
+            jetstream_command_result,
+          ]
+          | selectattr('changed')
+          | list
+          | length > 0
+        )
+      )
