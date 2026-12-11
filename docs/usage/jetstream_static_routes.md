@@ -89,12 +89,11 @@ one task.
    - `state: present`, route present and the distance matches (or the desired
      distance is `null`): send nothing.
    - `state: present`, route present with another distance: send
-     `no ip route <dest> <mask> <gateway>`, with the parsed `<current distance>`
-     appended when the switch recorded one, and then the new `ip route` line. A
+     `no ip route <dest> <mask> <gateway>`, then the new `ip route` line. A
      second `ip route` line alone would add a route instead of updating the
      existing one.
-   - `state: absent`, route present: send `no ip route <dest> <mask> <gateway>`,
-     with the parsed distance appended when the switch recorded one.
+   - `state: absent`, route present: send `no ip route <dest> <mask> <gateway>`.
+     The removal command does not take a distance argument.
    - `state: absent`, route missing: send nothing.
 5. Each route is recorded as its own step, `configure_static_route:<dest>/<mask>-><gateway>`.
 

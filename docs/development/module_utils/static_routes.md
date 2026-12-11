@@ -36,15 +36,15 @@ before connecting, so bad input fails before any SSH session is opened.
 | `present`, no distance | route present | none |
 | `present`, distance D | route absent | `ip route <dest> <mask> <gateway> <D>` |
 | `present`, distance D | route present, same distance | none |
-| `present`, distance D | route present, other distance | `no ip route <dest> <mask> <gateway> [<old distance>]`, then `ip route <dest> <mask> <gateway> <D>` |
-| `absent` | route present | `no ip route <dest> <mask> <gateway>` (with the parsed distance appended when there is one) |
+| `present`, distance D | route present, other distance | `no ip route <dest> <mask> <gateway>`, then `ip route <dest> <mask> <gateway> <D>` |
+| `absent` | route present | `no ip route <dest> <mask> <gateway>` |
 | `absent` | route absent | none |
 
 The `no` line is sent before the new `ip route` for a distance change because a
 second `ip route` line adds a route to the same destination instead of updating
-the existing one's distance. The `[<old distance>]` argument on the `no` line is
-appended only when the switch printed a distance; a route at the default
-distance has none.
+the existing one's distance. The removal command identifies a route by
+destination, mask and gateway only; it does not take a distance argument, even
+when the switch printed one in the running config.
 
 The switch omits the default distance (`1`) from its `ip route` lines, so a
 parsed route with no distance is at distance 1. `distance: 1` therefore matches

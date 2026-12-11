@@ -16,16 +16,13 @@ def static_route_label(route):
     return f"{destination}/{mask}->{gateway}"
 
 
-def _no_route_command(route, current=None):
+def _no_route_command(route):
     """Return the ``no ip route`` line that removes *route*.
 
-    The distance is included only when the parsed entry has one, so the
-    removal matches the line the switch actually holds.
+    The switch identifies a route to remove by destination, mask and gateway;
+    the removal command does not take a distance argument.
     """
-    command = f"no ip route {route['destination']} {route['mask']} {route['gateway']}"
-    if current is not None and current.get("distance") is not None:
-        command = f"{command} {current['distance']}"
-    return command
+    return f"no ip route {route['destination']} {route['mask']} {route['gateway']}"
 
 
 def _find_matching_route(route, current_routes):
@@ -66,7 +63,7 @@ def build_static_route_delta(route, current_routes):
     if state == "absent":
         if current is None:
             return None
-        return [_no_route_command(route, current)]
+        return [_no_route_command(route)]
 
     # state == "present"
     # A route at the default distance is in sync with an explicit distance 1.
@@ -93,4 +90,4 @@ def build_static_route_delta(route, current_routes):
 
     # A second ``ip route`` line would add a route, not update the distance of
     # the existing one, so the old entry is removed first.
-    return [_no_route_command(route, current), command]
+    return [_no_route_command(route), command]

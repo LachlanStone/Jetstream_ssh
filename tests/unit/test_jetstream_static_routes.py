@@ -172,7 +172,7 @@ class TestStaticRouteBuilder:
             "state": "present",
         }
         assert build_static_route_delta(route, current_routes=current) == [
-            "no ip route 192.168.20.0 255.255.255.0 10.10.10.2 100",
+            "no ip route 192.168.20.0 255.255.255.0 10.10.10.2",
             "ip route 192.168.20.0 255.255.255.0 10.10.10.2 155",
         ]
 
@@ -217,7 +217,7 @@ class TestStaticRouteBuilder:
             "state": "present",
         }
         assert build_static_route_delta(route, current_routes=current) == [
-            "no ip route 192.168.20.0 255.255.255.0 10.10.10.2 0",
+            "no ip route 192.168.20.0 255.255.255.0 10.10.10.2",
             "ip route 192.168.20.0 255.255.255.0 10.10.10.2 1",
         ]
 
@@ -240,7 +240,7 @@ class TestStaticRouteBuilder:
             "no ip route 0.0.0.0 0.0.0.0 10.10.10.1"
         ]
 
-    def test_absent_route_includes_current_distance(self):
+    def test_absent_route_omits_distance(self):
         current = [
             {
                 "destination": "198.51.100.0",
@@ -256,7 +256,7 @@ class TestStaticRouteBuilder:
             "state": "absent",
         }
         assert build_static_route_delta(route, current_routes=current) == [
-            "no ip route 198.51.100.0 255.255.255.0 10.10.10.2 155"
+            "no ip route 198.51.100.0 255.255.255.0 10.10.10.2"
         ]
 
     def test_absent_route_already_missing(self):
@@ -392,7 +392,7 @@ class TestStaticRouteModule:
         result = collector.return_info()
         assert result["changed"] is True
         assert result["commands_sent"] == [
-            "no ip route 192.168.20.0 255.255.255.0 10.10.10.2 100"
+            "no ip route 192.168.20.0 255.255.255.0 10.10.10.2"
         ]
 
     def test_run_module_rejects_bad_distance_before_connecting(self):
