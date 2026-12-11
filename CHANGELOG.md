@@ -2,6 +2,11 @@
 
 The version below is kept in sync with [`galaxy.yml`](galaxy.yml).
 
+## 1.5.2
+
+- Fix `jetstream_static_routes` removal commands: `no ip route` takes only destination, mask and gateway; omit any parsed distance on removal or on a distance change.
+- Correct `no ip route` documentation and adjust regression coverage for removal without a distance.
+
 ## 1.5.1
 
 - Fix `jetstream_static_routes` idempotency for `distance: 1`: the switch omits the default distance from its `ip route` line, so the parsed state read back as "no distance" and the route was reconfigured on every run.
