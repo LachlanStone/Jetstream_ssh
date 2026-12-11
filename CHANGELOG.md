@@ -8,6 +8,7 @@ The version below is kept in sync with [`galaxy.yml`](galaxy.yml).
 - Add `static_route_builder` and `static_route_parsers` module_utils for CLI command building, idempotency deltas and parsing `ip route` lines from `show running-config`, with unit, live and integration test coverage.
 - Add shared `cli_errors` module_utils: one case-insensitive, line-anchored rejection detector now used by `jetstream_static_routes`, `jetstream_interfaces`, `jetstream_vlans` and `jetstream_user`, so rejections such as `Operation failed` no longer report `changed: true`.
 - Harden `jetstream_static_routes`: fail the task when the switch rejects a command, retry and refuse empty `show running-config` reads, validate all routes before connecting, and keep steps recorded when a run fails midway.
+- Fix `jetstream_static_routes` idempotency for `distance: 1`: the switch omits the default distance from its `ip route` line, so the parsed state read back as "no distance" and the route was reconfigured on every run.
 - Add usage and `module_utils` documentation for static routes, a docs index and README entry, and document the actual `commands_sent` contract in the module spec.
 
 ## 1.4.1

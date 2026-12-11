@@ -1,5 +1,9 @@
 """Command and delta builders for TP-Link JetStream static routes."""
 
+# The switch drops this distance from the running-config line, so a parsed
+# ``None`` distance means the default, not "no distance set".
+DEFAULT_DISTANCE = 1
+
 
 def static_route_key(route):
     """Return the ``(destination, mask, gateway)`` identity of one route."""
@@ -65,7 +69,11 @@ def build_static_route_delta(route, current_routes):
         return [_no_route_command(route, current)]
 
     # state == "present"
-    if current is not None and (distance is None or current.get("distance") == distance):
+    # A route at the default distance is in sync with an explicit distance 1.
+    if current is not None and (
+        distance is None
+        or (current.get("distance") or DEFAULT_DISTANCE) == distance
+    ):
         return None
 
     command = (

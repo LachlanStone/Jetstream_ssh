@@ -44,6 +44,10 @@ The `no` line is sent before the new `ip route` for a distance change because a
 second `ip route` line adds a route to the same destination instead of updating
 the existing one's distance.
 
+The switch omits the default distance (`1`) from its `ip route` lines, so a
+parsed route with no distance is at distance 1. `distance: 1` therefore matches
+such a route and sends nothing; the comparison uses `DEFAULT_DISTANCE` for it.
+
 There is no way to clear a distance: an omitted `distance` means "do not manage
 the distance", and the parsed value is left alone.
 
@@ -64,7 +68,9 @@ ip route 192.168.20.0 255.255.255.0 10.10.10.2 155
 Blank lines and any line that is not an `ip route` statement are skipped, so
 indented `ip route` lines inside another block would also match — the tested
 fixtures only contain the top-level form. `distance` is parsed as an `int`, or
-`None` when the line has no trailing distance.
+`None` when the line has no trailing distance. `None` means the switch default,
+distance 1: the switch prints no number at all for it, including when the route
+was configured with an explicit `distance: 1`.
 
 ## Used by
 
