@@ -107,6 +107,8 @@ Only differences are sent, so a second run over unchanged routes reports
 
 - **An omitted `distance` never changes an existing one.** Omit it and the
   switch keeps whatever distance it already has.
+- **`distance: 1` is the switch default.** The switch prints no number for it,
+  so a route at distance 1 reads back as "no distance" and is left alone.
 - **A changed distance replaces the route.** The old entry is removed first, so
   the switch briefly has no route for that destination between the two commands.
 

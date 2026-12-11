@@ -136,6 +136,25 @@ class TestStaticRouteBuilder:
         }
         assert build_static_route_delta(route, current_routes=current) is None
 
+    def test_present_route_distance_one_matches_default(self):
+        # The switch omits the default distance (1) from running-config.
+        current = [
+            {
+                "destination": "192.168.20.0",
+                "mask": "255.255.255.0",
+                "gateway": "10.10.10.2",
+                "distance": None,
+            }
+        ]
+        route = {
+            "destination": "192.168.20.0",
+            "mask": "255.255.255.0",
+            "gateway": "10.10.10.2",
+            "distance": 1,
+            "state": "present",
+        }
+        assert build_static_route_delta(route, current_routes=current) is None
+
     def test_present_route_updates_distance(self):
         current = [
             {
