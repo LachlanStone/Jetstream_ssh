@@ -1,6 +1,6 @@
 namespace: lachlanstone
 name: jetstream
-version: 1.5.1
+version: 1.5.2
 readme: README.md
 authors:
   - "LachlanStone"
