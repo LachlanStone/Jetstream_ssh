@@ -49,6 +49,8 @@ when the switch printed one in the running config.
 The switch omits the default distance (`1`) from its `ip route` lines, so a
 parsed route with no distance is at distance 1. `distance: 1` therefore matches
 such a route and sends nothing; the comparison uses `DEFAULT_DISTANCE` for it.
+When adding or replacing a route at distance 1, the builder also omits the
+trailing distance argument, letting the switch apply its default.
 
 There is no way to clear a distance: an omitted `distance` means "do not manage
 the distance", and the parsed value is left alone.

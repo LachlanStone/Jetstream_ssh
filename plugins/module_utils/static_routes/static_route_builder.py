@@ -81,10 +81,8 @@ def build_static_route_delta(route, current_routes):
     command = (
         f"ip route {route['destination']} {route['mask']} {route['gateway']}"
     )
-    if distance is None:
-        return [command]
-
-    command = f"{command} {distance}"
+    if distance not in (None, DEFAULT_DISTANCE):
+        command = f"{command} {distance}"
     if current is None:
         return [command]
 

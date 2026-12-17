@@ -118,6 +118,18 @@ class TestStaticRouteBuilder:
             "ip route 192.168.20.0 255.255.255.0 10.10.10.2 155"
         ]
 
+    def test_add_route_with_default_distance_omits_distance(self):
+        route = {
+            "destination": "192.168.20.0",
+            "mask": "255.255.255.0",
+            "gateway": "10.10.10.2",
+            "distance": 1,
+            "state": "present",
+        }
+        assert build_static_route_delta(route, current_routes=[]) == [
+            "ip route 192.168.20.0 255.255.255.0 10.10.10.2"
+        ]
+
     def test_present_route_already_in_sync(self):
         current = [
             {
@@ -199,6 +211,27 @@ class TestStaticRouteBuilder:
             "ip route 192.168.20.0 255.255.255.0 10.10.10.2 2",
         ]
 
+    def test_present_route_updates_distance_to_default(self):
+        current = [
+            {
+                "destination": "192.168.20.0",
+                "mask": "255.255.255.0",
+                "gateway": "10.10.10.2",
+                "distance": 2,
+            }
+        ]
+        route = {
+            "destination": "192.168.20.0",
+            "mask": "255.255.255.0",
+            "gateway": "10.10.10.2",
+            "distance": 1,
+            "state": "present",
+        }
+        assert build_static_route_delta(route, current_routes=current) == [
+            "no ip route 192.168.20.0 255.255.255.0 10.10.10.2",
+            "ip route 192.168.20.0 255.255.255.0 10.10.10.2",
+        ]
+
     def test_present_route_zero_distance_is_not_default(self):
         # Only a *missing* distance means the default; a parsed ``0`` does not.
         current = [
@@ -218,7 +251,7 @@ class TestStaticRouteBuilder:
         }
         assert build_static_route_delta(route, current_routes=current) == [
             "no ip route 192.168.20.0 255.255.255.0 10.10.10.2",
-            "ip route 192.168.20.0 255.255.255.0 10.10.10.2 1",
+            "ip route 192.168.20.0 255.255.255.0 10.10.10.2",
         ]
 
     def test_absent_route_removes_existing(self):
