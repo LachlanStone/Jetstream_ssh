@@ -1,7 +1,7 @@
 ---
 # =============================================================================
 # MODULE: jetstream_static_routes
-# Tests: add route without distance, add route with distance, idempotency,
+# Tests: add route at distance 1, add route with distance, idempotency,
 #        check_mode, remove route (state: absent)# Bad data: distance out of range (0, 256)
 # =============================================================================
 
@@ -21,6 +21,7 @@
       - destination: 192.0.2.0
         mask: 255.255.255.0
         gateway: 10.10.10.1
+        distance: 1
       - destination: 198.51.100.0
         mask: 255.255.255.0
         gateway: 10.10.10.2
@@ -49,6 +50,7 @@
       - destination: 192.0.2.0
         mask: 255.255.255.0
         gateway: 10.10.10.1
+        distance: 1
       - destination: 198.51.100.0
         mask: 255.255.255.0
         gateway: 10.10.10.2

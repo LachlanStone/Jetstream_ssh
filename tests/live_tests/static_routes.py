@@ -15,7 +15,7 @@ def build_parser():
     parser = argparse.ArgumentParser(
         description=(
             "Live test for jetstream_static_routes. Configures a default/test "
-            "route without distance, a route with distance 155, and removes a route."
+            "route with distance 1, a route with distance 155, and removes a route."
         )
     )
     parser.add_argument(
@@ -66,7 +66,7 @@ ROUTES = [
         "destination": "192.0.2.0",
         "mask": "255.255.255.0",
         "gateway": "10.10.10.1",
-        "distance": None,
+        "distance": 1,
         "state": "present",
     },
     {
