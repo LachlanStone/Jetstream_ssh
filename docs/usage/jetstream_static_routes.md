@@ -85,7 +85,7 @@ one task.
    `--check` was used.
 3. Read and parse `ip route` lines from `show running-config`.
 4. For each desired route, compare it with the parsed state:
-   - `state: present`, route missing: send `ip route <dest> <mask> <gateway> [<distance>]`.
+   - `state: present`, route missing: send `ip route <dest> <mask> <gateway>`, adding the distance only when it is not 1.
    - `state: present`, route present and the distance matches (or the desired
      distance is `null`): send nothing.
    - `state: present`, route present with another distance: send

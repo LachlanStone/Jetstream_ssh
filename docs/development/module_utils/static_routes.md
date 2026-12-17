@@ -34,9 +34,10 @@ before connecting, so bad input fails before any SSH session is opened.
 |---|---|---|
 | `present`, no distance | route absent | `ip route <dest> <mask> <gateway>` |
 | `present`, no distance | route present | none |
-| `present`, distance D | route absent | `ip route <dest> <mask> <gateway> <D>` |
+| `present`, distance 1 | route absent | `ip route <dest> <mask> <gateway>` |
+| `present`, distance D (D != 1) | route absent | `ip route <dest> <mask> <gateway> <D>` |
 | `present`, distance D | route present, same distance | none |
-| `present`, distance D | route present, other distance | `no ip route <dest> <mask> <gateway>`, then `ip route <dest> <mask> <gateway> <D>` |
+| `present`, distance D | route present, other distance | `no ip route <dest> <mask> <gateway>`, then `ip route <dest> <mask> <gateway> [<D>]` (omit `<D>` when D is 1) |
 | `absent` | route present | `no ip route <dest> <mask> <gateway>` |
 | `absent` | route absent | none |
 
